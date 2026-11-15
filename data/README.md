@@ -97,3 +97,16 @@ SHA-256 of the output files from this run, for the "running twice gives identica
 c4085e9781012535b429bf36782a2d9e80a5339898467a2e9ba407a0694dc6ca  train.parquet
 c17cefcac239802fcf938ec38bd8b014d391a91316032ce2528dbc690159d53d  val.parquet
 ```
+
+## Baseline model results (validation set, run 2026-11-15)
+
+`scripts/train_baseline.py`, model version `baseline-v1`, trained on 97,407 complaints (2026-01-01 to 2026-06-07) and measured on the 11,932 validation complaints. Training took about 8 minutes. Full numbers are in `models/baseline/v1/val_metrics.json`.
+
+| Model | Classes | Accuracy | Macro-F1 | Share with confidence >= 0.80 | Accuracy of those |
+| --- | --- | --- | --- | --- | --- |
+| Product | 11 | 83.8% | 0.754 | 46.4% | 97.4% |
+| Issue | 51 | 53.3% | 0.426 | 0.0% | n/a |
+
+- **Product** is strong on mortgage (F1 0.93), student loan (0.92) and debt collection (0.91), and weakest on prepaid card (0.46) and debt or credit management (0.46), the two smallest products.
+- **Issue** is much harder. The best issues reach F1 0.76 (Trouble during payment process); five broad issues score close to 0 (for example Problem with customer service, Unexpected or other fees).
+- **Both models are underconfident:** their confidence scores sit below their real accuracy. Product predictions at 0.75 confidence are right 88.5% of the time and at 0.86 right 95.9%. Issue confidence never reaches 0.80, yet issue predictions at 0.73 are right 97.9% of the time.
