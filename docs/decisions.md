@@ -2,6 +2,10 @@
 
 Every change to a "starting value" from the spec's Decisions table, and every answered open question, gets a dated entry here: what changed and why. Newest first.
 
+## 2026-11-15
+
+- **To revisit when tuning thresholds: routing on product confidence alone.** The baseline's issue confidence never reaches 0.80 on validation (it is underconfident: 0.73 confidence is right 98% of the time), and overall issue accuracy is 53%. Routing only on product confidence would let complaints through with weak issue predictions. The routing rule, the thresholds, and possibly the calibration method (isotonic instead of sigmoid) should be decided with the evaluation results rather than now. No change made yet.
+
 ## 2026-11-14
 
 - **Open question answered: archive file format and headers.** Exports download as plain CSV with the 16 headers listed in `data/README.md`; the complaint text column is `Consumer complaint narrative`.
