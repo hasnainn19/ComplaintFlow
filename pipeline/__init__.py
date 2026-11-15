@@ -1,1 +1,1 @@
-"""Shared ComplaintFlow code: schemas, classifiers, Kafka and database helpers."""
+"""Shared code: schemas, classifiers, Kafka and database helpers."""
