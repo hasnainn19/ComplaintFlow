@@ -68,4 +68,32 @@ Credit reporting has by far the most complaints overall but few with text, so th
 
 ### Issues
 
-133 distinct product and issue pairs have text; 60 of them have at least 200 examples and together cover 117,996 of the 121,394 complaints with text. Final issue classes are set by `scripts/prepare_data.py` from training-set counts.
+133 distinct product and issue pairs have text. Issue is predicted as one flat label (the same issue name can appear under several products).
+
+## Prepared dataset (`scripts/prepare_data.py`, run 2026-11-15)
+
+Slice: complaints received 2026-01-01 to 2026-07-31 with text (121,393; the one August complaint with text falls outside the slice).
+
+| Split | Rows | Date received range |
+| --- | --- | --- |
+| Train | 97,407 | 2026-01-01 to 2026-06-07 |
+| Validation | 11,932 | 2026-06-08 to 2026-06-25 |
+| Test | 12,054 | 2026-06-26 to 2026-07-29 |
+
+The split cuts only at day boundaries, so shares are close to, not exactly, 80/10/10. No complaints with text were received on 2026-07-30 or 2026-07-31.
+
+- Eval sample: 1,000 test complaints (seed 42), `eval_sample_1000.parquet`. CI sample: its first 200 rows, `ci_sample_200.parquet`.
+- Issue classes: 50 issues have at least 200 training examples and are kept (`label_maps/issue_classes.json`); all others become `Other`, which is 2,012 training complaints (2.1%).
+- Largest training issues: Attempts to collect debt not owed (17,255), Managing an account (9,387), Written notification about debt (5,704). Smallest kept: Didn't provide services promised (229).
+- Personal details in the text are already masked by the CFPB as `XXXX`.
+
+SHA-256 of the output files from this run, for the "running twice gives identical files" check:
+
+```
+556d4583df7638d89e6e2534ee51a773344275ece19a92df706e8535e1764e91  ci_sample_200.parquet
+83cc46f831bbea07b809346270cd52d63c5ae0ed1480f1a81158a4a7ed410bac  complaints.parquet
+79cffd2b73dca3ada04c78173d8b6663d337230c82ba74b2c97570ea8fa34a8b  eval_sample_1000.parquet
+88e7301212f421663a4044a1145df677893cd4a15a162c624167bc9e513dfd07  test.parquet
+c4085e9781012535b429bf36782a2d9e80a5339898467a2e9ba407a0694dc6ca  train.parquet
+c17cefcac239802fcf938ec38bd8b014d391a91316032ce2528dbc690159d53d  val.parquet
+```
