@@ -1,0 +1,83 @@
+"""PostgreSQL connection and queries for complaints and results."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import psycopg
+from psycopg.rows import dict_row
+
+from pipeline.config import Settings, get_settings
+from pipeline.schemas import ComplaintMessage, ResultRecord
+
+# created_at and updated_at are filled in by the database
+RESULT_COLUMNS = [
+    name for name in ResultRecord.model_fields if name not in ("created_at", "updated_at")
+]
+
+INSERT_COMPLAINT = """
+    INSERT INTO complaints (
+        complaint_id, narrative, date_received, company, state, tags, source, true_product, true_issue
+    )
+    VALUES (
+        %(complaint_id)s, %(narrative)s, %(date_received)s, %(company)s, %(state)s, %(tags)s,
+        %(source)s, %(true_product)s, %(true_issue)s
+    )
+    ON CONFLICT (complaint_id) DO NOTHING
+"""
+
+INSERT_RESULT = f"""
+    INSERT INTO results ({", ".join(RESULT_COLUMNS)})
+    VALUES ({", ".join(f"%({name})s" for name in RESULT_COLUMNS)})
+    ON CONFLICT (complaint_id) DO NOTHING
+"""
+
+
+def connect(settings: Settings | None = None) -> psycopg.Connection:
+    """Open a connection that returns rows as dictionaries.
+
+    Autocommit is on, so each statement is saved immediately; wrap several
+    statements in `with conn.transaction():` when they must succeed or fail together.
+    """
+
+    settings = settings or get_settings()
+
+    return psycopg.connect(settings.database_url, autocommit=True, row_factory=dict_row)
+
+
+def insert_complaint(
+    conn: psycopg.Connection,
+    complaint: ComplaintMessage,
+    true_product: str | None = None,
+    true_issue: str | None = None,
+) -> bool:
+    """Save a complaint unless it already exists. Returns True if it was newly saved."""
+
+    params = complaint.model_dump(
+        include={"complaint_id", "narrative", "date_received", "company", "state", "tags", "source"}
+    )
+    params.update(true_product=true_product, true_issue=true_issue)
+
+    cursor = conn.execute(INSERT_COMPLAINT, params)
+
+    return cursor.rowcount == 1
+
+
+def insert_result(conn: psycopg.Connection, result: ResultRecord) -> bool:
+    """Save a result unless the complaint already has one. Returns True if it was newly saved."""
+
+    cursor = conn.execute(INSERT_RESULT, result.model_dump(include=set(RESULT_COLUMNS)))
+
+    return cursor.rowcount == 1
+
+
+def get_complaint(conn: psycopg.Connection, complaint_id: str) -> dict[str, Any] | None:
+    return conn.execute(
+        "SELECT * FROM complaints WHERE complaint_id = %s", (complaint_id,)
+    ).fetchone()
+
+
+def get_result(conn: psycopg.Connection, complaint_id: str) -> ResultRecord | None:
+    row = conn.execute("SELECT * FROM results WHERE complaint_id = %s", (complaint_id,)).fetchone()
+
+    return ResultRecord.model_validate(row) if row else None
