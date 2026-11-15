@@ -201,6 +201,17 @@ def save(trained: TrainedBaseline, model_dir: Path) -> None:
         (model_dir / name).write_text(json.dumps(content, indent=2) + "\n")
 
 
+def print_confusion_matrix(confusion: dict) -> None:
+    """Print rows as true labels and columns as predictions; columns are numbered to save width."""
+
+    labels, matrix = confusion["labels"], confusion["matrix"]
+    width = max(len(label) for label in labels)
+
+    print(" " * (width + 5) + "".join(f"{i:>7}" for i in range(1, len(labels) + 1)))
+    for i, (label, row) in enumerate(zip(labels, matrix), start=1):
+        print(f"  {i:>2} {label:<{width}}" + "".join(f"{count:>7}" for count in row))
+
+
 def print_report(metrics: dict) -> None:
     for target in ("product", "issue"):
         m = metrics[target]
@@ -215,6 +226,9 @@ def print_report(metrics: dict) -> None:
     print("\nProduct F1 by class:")
     for label, score in sorted(metrics["product"]["per_class_f1"].items(), key=lambda kv: -kv[1]):
         print(f"  {score:.3f}  {label}")
+
+    print("\nProduct confusion matrix (rows: true product, columns: predicted product):")
+    print_confusion_matrix(metrics["product"]["confusion_matrix"])
 
     print("\nProduct calibration (mean confidence vs accuracy):")
     for b in metrics["product"]["confidence"]["calibration_bins"]:
