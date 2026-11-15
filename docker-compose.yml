@@ -41,6 +41,8 @@ services:
       POSTGRES_DB: complaintflow
     volumes:
       - postgres-data:/var/lib/postgresql
+      # SQL files here run once, in name order, when the database is first created
+      - ./migrations:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U complaintflow -d complaintflow"]
       interval: 5s
