@@ -53,6 +53,8 @@ def test_confident_guess_becomes_a_baseline_result():
     assert result.baseline_issue_conf == 0.90
     assert result.baseline_version == "baseline-v1"
     assert result.cost_usd == 0.0
+    assert result.urgency == "medium"
+    assert result.urgency_reason == 'Keyword rule: mentions "late fee"'
 
 
 def test_unsure_guess_is_sent_on_with_the_complaint_and_guess():

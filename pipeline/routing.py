@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pipeline.schemas import BaselineGuess, ComplaintMessage, NeedsLLMMessage, ResultRecord
+from pipeline.urgency import keyword_urgency
 
 
 def baseline_is_confident(guess: BaselineGuess, known_pair: bool, threshold: float) -> bool:
@@ -23,10 +24,15 @@ def route(
     if not baseline_is_confident(guess, known_pair, threshold):
         return NeedsLLMMessage(**complaint.model_dump(), baseline=guess)
 
+    urgency, term = keyword_urgency(complaint.narrative)
+    reason = f'Keyword rule: mentions "{term}"' if term else "Keyword rule: no urgent terms"
+
     return ResultRecord(
         complaint_id=complaint.complaint_id,
         product=guess.product,
         issue=guess.issue,
+        urgency=urgency,
+        urgency_reason=reason,
         decided_by="baseline",
         status="done",
         baseline_product=guess.product,
