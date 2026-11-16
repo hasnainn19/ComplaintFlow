@@ -15,17 +15,24 @@ from pipeline.classifiers.baseline import BaselineClassifier
 from pipeline.config import Settings
 from pipeline.kafka import (
     TOPIC_CLASSIFIED,
+    TOPIC_DLQ,
     TOPIC_NEEDS_LLM,
     TOPIC_RAW,
+    TOPIC_RETRY,
     commit,
     decode,
     make_consumer,
     make_producer,
     send,
 )
-from pipeline.schemas import ClassifiedEvent, ComplaintMessage, NeedsLLMMessage
+from pipeline.schemas import (
+    ClassifiedEvent,
+    ComplaintMessage,
+    FailedMessage,
+    NeedsLLMMessage,
+)
 from scripts import train_baseline as tb
-from workers import baseline_worker
+from workers import baseline_worker, retry_worker
 
 pytestmark = pytest.mark.integration
 
@@ -182,3 +189,58 @@ def test_crash_before_commit_redelivers_the_message_and_saves_once(settings, con
     third = make_consumer(group, [TOPIC_RAW], settings)
     assert poll_for(third, complaint.complaint_id, timeout=10) is None
     third.close()
+
+
+def test_message_that_always_fails_is_dead_lettered_after_the_last_retry(settings, classifier):
+    producer = make_producer(settings)
+    complaint = new_complaint()
+    send(producer, TOPIC_RAW, complaint.complaint_id, complaint)
+
+    # A closed connection makes every attempt fail, like a database that never comes back
+    broken_conn = db.connect(settings)
+    broken_conn.close()
+
+    baseline = new_consumer(settings, TOPIC_RAW)
+    retries = new_consumer(settings, TOPIC_RETRY)
+    last_attempt = settings.max_retry_attempts + 1
+
+    # Play both workers' parts in turn: each failure is scheduled for a retry,
+    # until the failure after the last retry, which goes to the dead-letter topic
+    for attempt in range(1, last_attempt + 1):
+        message = poll_for(baseline, complaint.complaint_id)
+        assert message is not None, f"attempt {attempt} never arrived on complaints.raw"
+
+        # What the baseline worker's loop does when handle() raises
+        with pytest.raises(Exception) as failure:
+            baseline_worker.handle(
+                message, classifier, broken_conn, producer, threshold=ALWAYS_TRUST
+            )
+        assert baseline_worker.schedule_retry(baseline, producer, message, failure.value, settings)
+        commit(baseline, message)
+
+        if attempt == last_attempt:
+            break
+
+        retry_message = poll_for(retries, complaint.complaint_id)
+        assert retry_message is not None, f"attempt {attempt} was not scheduled for a retry"
+
+        # Counts up each round only if the attempt header survived the trip through Kafka
+        assert decode(retry_message, FailedMessage).retry.attempt == attempt
+
+        # Skip the real 5s, 30s and 120s waits
+        retry_worker.handle(retry_message, producer, sleep=lambda seconds: None)
+        commit(retries, retry_message)
+
+    baseline.close()
+    retries.close()
+
+    dead_letters = new_consumer(settings, TOPIC_DLQ)
+    dead = poll_for(dead_letters, complaint.complaint_id)
+    dead_letters.close()
+
+    assert dead is not None, "message never reached complaints.dlq"
+    failed = decode(dead, FailedMessage)
+    assert failed.retry.attempt == last_attempt
+    assert failed.retry.target_topic == TOPIC_RAW
+    assert "OperationalError" in failed.retry.last_error
+    assert ComplaintMessage.model_validate(failed.message) == complaint
