@@ -11,16 +11,22 @@ import os
 # This must run before testcontainers is imported, which is why it lives in conftest.py.
 os.environ.setdefault("TESTCONTAINERS_RYUK_DISABLED", "true")
 
+import time  # noqa: E402
 from pathlib import Path  # noqa: E402
 
 import psycopg  # noqa: E402
 import pytest  # noqa: E402
-from testcontainers.community.kafka import KafkaContainer  # noqa: E402
+from confluent_kafka import KafkaException  # noqa: E402
+from confluent_kafka.admin import AdminClient  # noqa: E402
+from testcontainers.core.container import DockerContainer  # noqa: E402
 from testcontainers.community.postgres import PostgresContainer  # noqa: E402
 
 from scripts.create_topics import create_topics  # noqa: E402
 
 MIGRATION = Path(__file__).parents[2] / "migrations" / "001_init.sql"
+
+# A fixed port, different from docker-compose's 9092 so both can run at once
+TEST_KAFKA_PORT = 19092
 
 
 @pytest.fixture(scope="session")
@@ -38,21 +44,54 @@ def database_url():
 
 @pytest.fixture(scope="session")
 def kafka_bootstrap():
-    """Start a single Kafka broker and create the pipeline's topics.
+    """Start a single Kafka broker (same image as docker-compose.yml) and create the topics.
 
-    Testcontainers' Kafka support is built around Confluent's Kafka image, so it is
-    used here instead of the apache/kafka image in docker-compose.yml. Both run
-    the same Kafka protocol.
+    Kafka has to tell clients which address to connect back to, so the host port
+    must be known before the broker starts. A fixed port makes that simple; a
+    random one would have to be looked up after starting, which is unreliable on
+    Docker Desktop for Windows.
     """
 
-    kafka = KafkaContainer("confluentinc/cp-kafka:7.6.0").with_kraft()
+    address = f"localhost:{TEST_KAFKA_PORT}"
 
-    # Allow extra time: the first run also has to download the image
-    kafka.start(timeout=120)
+    kafka = (
+        DockerContainer("apache/kafka:4.4.0")
+        .with_bind_ports(TEST_KAFKA_PORT, TEST_KAFKA_PORT)
+        .with_envs(
+            # Single node acting as both broker and controller, as in docker-compose.yml
+            KAFKA_NODE_ID="1",
+            KAFKA_PROCESS_ROLES="broker,controller",
+            KAFKA_CONTROLLER_LISTENER_NAMES="CONTROLLER",
+            KAFKA_CONTROLLER_QUORUM_VOTERS="1@localhost:9091",
+            KAFKA_LISTENERS=f"CONTROLLER://localhost:9091,HOST://0.0.0.0:{TEST_KAFKA_PORT}",
+            KAFKA_ADVERTISED_LISTENERS=f"HOST://{address}",
+            KAFKA_LISTENER_SECURITY_PROTOCOL_MAP="CONTROLLER:PLAINTEXT,HOST:PLAINTEXT",
+            KAFKA_INTER_BROKER_LISTENER_NAME="HOST",
+            KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR="1",
+            KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR="1",
+            KAFKA_TRANSACTION_STATE_LOG_MIN_ISR="1",
+            KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS="0",
+            KAFKA_AUTO_CREATE_TOPICS_ENABLE="false",
+        )
+    )
 
-    try:
-        bootstrap = kafka.get_bootstrap_server()
-        create_topics(bootstrap)
-        yield bootstrap
-    finally:
-        kafka.stop()
+    with kafka:
+        wait_for_kafka(address)
+        create_topics(address)
+        yield address
+
+
+def wait_for_kafka(address: str, timeout: float = 120.0) -> None:
+    """Keep asking the broker for its topics until it answers; the first run also downloads the image."""
+
+    admin = AdminClient({"bootstrap.servers": address})
+    deadline = time.monotonic() + timeout
+
+    while True:
+        try:
+            admin.list_topics(timeout=2)
+            return
+        except KafkaException:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(1)
