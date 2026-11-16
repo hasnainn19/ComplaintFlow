@@ -2,6 +2,12 @@
 
 Every change to a "starting value" from the spec's Decisions table, and every answered open question, gets a dated entry here: what changed and why. Newest first.
 
+## 2026-11-16
+
+- **Open question answered: sending to Kafka from FastAPI.** The API's endpoints are ordinary (sync) functions, which FastAPI runs in a thread pool, so the blocking confluent-kafka producer can be called directly; one producer is created at startup and shared, since it is thread-safe. Moving to async endpoints would need an async Kafka client and is not worth it at this traffic.
+- **New setting: `LOG_FORMAT`** (`text` by default, `json` in Docker Compose). Workers log one line per message with `complaint_id`, `worker`, `outcome`, `latency_ms` and `attempt`, as required; JSON makes those fields searchable on a log platform, while text stays readable when running a worker by hand.
+- **Integration tests run their own Kafka broker on fixed port 19092**, not a random port. Kafka must advertise its address before it starts, and looking up a random port after starting is unreliable on Docker Desktop for Windows. 19092 avoids clashing with the Docker Compose broker on 9092. The test broker uses the same `apache/kafka` image as Docker Compose.
+
 ## 2026-11-15
 
 - **Model files are mounted into the baseline worker container from the local `models/` folder, not built into the image.** The trained models (about 300 MB) are not in git, so `docker compose up` mounts them read-only. This keeps the image small and lets a retrained model be used without a rebuild, but only works where the folder exists. **To change when deploying:** a hosted container will not have the folder, so the deployment phase must choose another way to supply the models (built into the image, or downloaded at startup from a release or storage bucket).
