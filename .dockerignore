@@ -1,0 +1,12 @@
+# Not needed at runtime, or must never be in an image (.env).
+# Models are mounted into the worker container by docker-compose.yml instead.
+.venv/
+.git/
+.env
+.pytest_cache/
+**/__pycache__/
+data/raw/
+data/processed/
+models/
+tests/
+docs/
