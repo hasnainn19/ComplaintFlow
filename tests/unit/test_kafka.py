@@ -15,10 +15,11 @@ from pipeline.kafka import (
     KafkaDeliveryError,
     decode,
     failed_attempts,
+    resend,
     retry_later,
     send,
 )
-from pipeline.schemas import ComplaintMessage, FailedMessage
+from pipeline.schemas import ComplaintMessage, FailedMessage, RetryInfo
 
 COMPLAINT = ComplaintMessage(
     complaint_id="8123456",
@@ -103,14 +104,6 @@ def test_there_are_six_distinct_topics():
     assert len(set(ALL_TOPICS)) == 6
 
 
-def test_send_passes_headers_when_given():
-    producer = FakeProducer()
-
-    send(producer, "complaints.raw", "1", COMPLAINT, headers={ATTEMPT_HEADER: "2"})
-
-    assert producer.headers == {ATTEMPT_HEADER: "2"}
-
-
 def test_failed_attempts_reads_the_header():
     assert failed_attempts(FakeMessage(b"{}")) == 0
     assert failed_attempts(FakeMessage(b"{}", headers=[(ATTEMPT_HEADER, b"2")])) == 2
@@ -151,9 +144,23 @@ def test_retry_later_dead_letters_after_the_last_attempt():
     assert failed.retry.last_error == "OperationalError: database down"
 
 
-def test_send_sends_a_plain_dict_as_json():
+
+def test_resend_sends_the_original_back_with_its_attempt_count():
     producer = FakeProducer()
+    original = {"complaint_id": "1", "narrative": "text"}
+    failed = FailedMessage(
+        message=original,
+        retry=RetryInfo(
+            attempt=2,
+            target_topic="complaints.raw",
+            last_error="OperationalError: database down",
+            not_before=datetime.now(timezone.utc),
+        ),
+    )
 
-    send(producer, "complaints.raw", "1", {"complaint_id": "1", "narrative": "text"})
+    resend(producer, "1", failed)
 
-    assert json.loads(producer.sent[0][2]) == {"complaint_id": "1", "narrative": "text"}
+    topic, key, value = producer.sent[0]
+    assert (topic, key) == ("complaints.raw", b"1")
+    assert json.loads(value) == original
+    assert producer.headers == {ATTEMPT_HEADER: "2"}

@@ -18,15 +18,14 @@ from confluent_kafka import Message, Producer
 from pydantic import ValidationError
 
 from pipeline.kafka import (
-    ATTEMPT_HEADER,
     TOPIC_RETRY,
     commit,
     dead_letter,
     decode,
     make_consumer,
     make_producer,
+    resend,
     rewind,
-    send,
 )
 from pipeline.schemas import FailedMessage
 
@@ -54,11 +53,7 @@ def handle(message: Message, producer: Producer, sleep: Callable[[float], None] 
         sleep(wait)
 
     key = message.key().decode("utf-8") if message.key() else ""
-
-    # The header tells the receiving worker how many times this message has already
-    # failed, so its next failure waits longer or goes to the dead-letter topic
-    headers = {ATTEMPT_HEADER: str(failed.retry.attempt)}
-    send(producer, failed.retry.target_topic, key, failed.message, headers=headers)
+    resend(producer, key, failed)
 
     log.info("Resent %s to %s (attempt %s)", key, failed.retry.target_topic, failed.retry.attempt + 1)
 

@@ -64,22 +64,41 @@ def make_consumer(group_id: str, topics: list[str], settings: Settings | None = 
     return consumer
 
 
-def send(
-    producer: Producer,
-    topic: str,
-    key: str,
-    message: BaseModel | dict[str, Any],
-    timeout: float = 10.0,
-    headers: dict[str, str] | None = None,
-) -> None:
+def send(producer: Producer, topic: str, key: str, message: BaseModel, timeout: float = 10.0) -> None:
     """Send one message and wait until Kafka confirms it was stored.
-
-    The message is usually a schema object; a plain dict is sent as-is, which is
-    how a retried message goes back unchanged.
 
     Waiting makes each send slower, but a worker can then safely commit its own
     offset knowing every follow-up message really arrived.
     """
+
+    produce_and_wait(producer, topic, key, message.model_dump_json().encode("utf-8"), timeout)
+
+
+def resend(producer: Producer, key: str, failed: FailedMessage, timeout: float = 10.0) -> None:
+    """Send a failed message's original back to the topic it failed on, exactly as it was.
+
+    The original is kept as a plain dict, so it is not checked against a schema
+    here. That is safe because only messages that passed validation are retried;
+    invalid ones go straight to the dead-letter topic.
+    """
+
+    # The header tells the receiving worker how many times this message has already
+    # failed, so its next failure waits longer or goes to the dead-letter topic
+    headers = {ATTEMPT_HEADER: str(failed.retry.attempt)}
+    value = json.dumps(failed.message).encode("utf-8")
+
+    produce_and_wait(producer, failed.retry.target_topic, key, value, timeout, headers)
+
+
+def produce_and_wait(
+    producer: Producer,
+    topic: str,
+    key: str,
+    value: bytes,
+    timeout: float,
+    headers: dict[str, str] | None = None,
+) -> None:
+    """Low-level send shared by send() and resend(); use those instead."""
 
     errors = []
 
@@ -87,21 +106,10 @@ def send(
         if error is not None:
             errors.append(error)
 
-    if isinstance(message, BaseModel):
-        value = message.model_dump_json()
-    else:
-        value = json.dumps(message)
-
-    # Only pass headers when there are some, so plain sends look exactly as before
+    # Only pass headers when there are some
     extra = {"headers": headers} if headers else {}
 
-    producer.produce(
-        topic,
-        key=key.encode("utf-8"),
-        value=value.encode("utf-8"),
-        on_delivery=on_delivery,
-        **extra,
-    )
+    producer.produce(topic, key=key.encode("utf-8"), value=value, on_delivery=on_delivery, **extra)
 
     if producer.flush(timeout) > 0:
         raise KafkaDeliveryError(f"Timed out after {timeout}s sending to {topic}")
