@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
-from typing import TypeVar
+import json
+from datetime import datetime, timezone
+from typing import Any, TypeVar
 
 from confluent_kafka import Consumer, Message, Producer
 from pydantic import BaseModel
 
 from pipeline.config import Settings, get_settings
+from pipeline.schemas import FailedMessage, RetryInfo
 
 TOPIC_RAW = "complaints.raw"
 TOPIC_NEEDS_LLM = "complaints.needs_llm"
@@ -93,3 +96,34 @@ def commit(consumer: Consumer, message: Message) -> None:
     """Mark this message as processed. Synchronous, so a crash right after cannot lose the commit."""
 
     consumer.commit(message=message, asynchronous=False)
+
+
+def original_payload(message: Message) -> dict[str, Any]:
+    """The received message as a dict, or its raw text if it is not a JSON object."""
+
+    text = message.value().decode("utf-8", errors="replace")
+
+    try:
+        payload = json.loads(text)
+    except json.JSONDecodeError:
+        return {"raw": text}
+
+    return payload if isinstance(payload, dict) else {"raw": text}
+
+
+def dead_letter(producer: Producer, message: Message, error: str, attempt: int = 1) -> None:
+    """Park a message that cannot be processed on the dead-letter topic, with the reason."""
+
+    key = message.key().decode("utf-8") if message.key() else ""
+
+    failed = FailedMessage(
+        message=original_payload(message),
+        retry=RetryInfo(
+            attempt=attempt,
+            target_topic=message.topic(),
+            last_error=error,
+            not_before=datetime.now(timezone.utc),
+        ),
+    )
+
+    send(producer, TOPIC_DLQ, key, failed)
