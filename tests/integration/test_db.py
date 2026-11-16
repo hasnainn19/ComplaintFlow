@@ -8,18 +8,9 @@ import psycopg
 import pytest
 
 from pipeline import db
-from pipeline.config import Settings
 from pipeline.schemas import ComplaintMessage, ResultRecord
 
 pytestmark = pytest.mark.integration
-
-
-@pytest.fixture
-def conn(database_url):
-    with db.connect(Settings(_env_file=None, database_url=database_url)) as connection:
-        yield connection
-
-        connection.execute("TRUNCATE reviews, results, complaints")
 
 
 def make_complaint(complaint_id: str = "8123456") -> ComplaintMessage:

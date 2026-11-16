@@ -70,14 +70,6 @@ def settings(database_url, kafka_bootstrap) -> Settings:
     )
 
 
-@pytest.fixture
-def conn(settings):
-    with db.connect(settings) as connection:
-        yield connection
-
-        connection.execute("TRUNCATE reviews, results, complaints")
-
-
 def new_complaint() -> ComplaintMessage:
     """A complaint with a fresh ID, so tests sharing the Kafka topics never see each other's messages."""
 

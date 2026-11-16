@@ -21,6 +21,8 @@ from confluent_kafka.admin import AdminClient  # noqa: E402
 from testcontainers.core.container import DockerContainer  # noqa: E402
 from testcontainers.community.postgres import PostgresContainer  # noqa: E402
 
+from pipeline import db  # noqa: E402
+from pipeline.config import Settings  # noqa: E402
 from scripts.create_topics import create_topics  # noqa: E402
 
 MIGRATION = Path(__file__).parents[2] / "migrations" / "001_init.sql"
@@ -40,6 +42,16 @@ def database_url():
             conn.execute(MIGRATION.read_text())
 
         yield url
+
+
+@pytest.fixture
+def conn(database_url):
+    """A connection to the test database; every table is emptied after each test."""
+
+    with db.connect(Settings(_env_file=None, database_url=database_url)) as connection:
+        yield connection
+
+        connection.execute("TRUNCATE reviews, results, complaints")
 
 
 @pytest.fixture(scope="session")
