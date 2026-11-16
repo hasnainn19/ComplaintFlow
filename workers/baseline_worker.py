@@ -15,7 +15,7 @@ import time
 from datetime import datetime, timezone
 
 import psycopg
-from confluent_kafka import Consumer, Message, Producer, TopicPartition
+from confluent_kafka import Consumer, Message, Producer
 from pydantic import ValidationError
 
 from pipeline.classifiers.baseline import BaselineClassifier
@@ -31,6 +31,7 @@ from pipeline.kafka import (
     make_consumer,
     make_producer,
     retry_later,
+    rewind,
     send,
 )
 from pipeline.routing import route
@@ -96,10 +97,7 @@ def schedule_retry(
         topic = retry_later(producer, message, f"{type(error).__name__}: {error}", settings)
     except Exception:
         log.exception("Could not schedule a retry, trying the message again shortly")
-
-        # Moving back is needed because poll() has already moved past this message;
-        # without it the next commit would mark this message as done too
-        consumer.seek(TopicPartition(message.topic(), message.partition(), message.offset()))
+        rewind(consumer, message)
         time.sleep(5)
         return False
 
@@ -137,6 +135,11 @@ def run(settings: Settings | None = None) -> None:
                 log.error("Kafka error: %s", message.error())
                 continue
 
+            # Checked before every message, not just after a failure, so a database that
+            # came back while the worker was idle is used straight away
+            if conn.broken or conn.closed:
+                conn = reconnect(conn, settings)
+
             try:
                 handle(message, classifier, conn, producer, settings.baseline_confidence_threshold)
             except Exception as error:
@@ -144,9 +147,6 @@ def run(settings: Settings | None = None) -> None:
 
                 if not schedule_retry(consumer, producer, message, error, settings):
                     continue
-
-                if conn.broken or conn.closed:
-                    conn = reconnect(conn, settings)
 
             # Committed after success or after a retry was scheduled: either way it is taken care of
             commit(consumer, message)

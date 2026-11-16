@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -148,3 +149,11 @@ def test_retry_later_dead_letters_after_the_last_attempt():
     failed = FailedMessage.model_validate_json(producer.sent[0][2])
     assert failed.retry.attempt == 4
     assert failed.retry.last_error == "OperationalError: database down"
+
+
+def test_send_sends_a_plain_dict_as_json():
+    producer = FakeProducer()
+
+    send(producer, "complaints.raw", "1", {"complaint_id": "1", "narrative": "text"})
+
+    assert json.loads(producer.sent[0][2]) == {"complaint_id": "1", "narrative": "text"}

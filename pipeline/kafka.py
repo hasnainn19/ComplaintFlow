@@ -6,7 +6,7 @@ import json
 from datetime import datetime, timedelta, timezone
 from typing import Any, TypeVar
 
-from confluent_kafka import Consumer, Message, Producer
+from confluent_kafka import Consumer, Message, Producer, TopicPartition
 from pydantic import BaseModel
 
 from pipeline.config import Settings, get_settings
@@ -68,11 +68,14 @@ def send(
     producer: Producer,
     topic: str,
     key: str,
-    message: BaseModel,
+    message: BaseModel | dict[str, Any],
     timeout: float = 10.0,
     headers: dict[str, str] | None = None,
 ) -> None:
     """Send one message and wait until Kafka confirms it was stored.
+
+    The message is usually a schema object; a plain dict is sent as-is, which is
+    how a retried message goes back unchanged.
 
     Waiting makes each send slower, but a worker can then safely commit its own
     offset knowing every follow-up message really arrived.
@@ -84,13 +87,18 @@ def send(
         if error is not None:
             errors.append(error)
 
+    if isinstance(message, BaseModel):
+        value = message.model_dump_json()
+    else:
+        value = json.dumps(message)
+
     # Only pass headers when there are some, so plain sends look exactly as before
     extra = {"headers": headers} if headers else {}
 
     producer.produce(
         topic,
         key=key.encode("utf-8"),
-        value=message.model_dump_json().encode("utf-8"),
+        value=value.encode("utf-8"),
         on_delivery=on_delivery,
         **extra,
     )
@@ -143,6 +151,16 @@ def dead_letter(producer: Producer, message: Message, error: str, attempt: int =
     )
 
     send(producer, TOPIC_DLQ, key, failed)
+
+
+def rewind(consumer: Consumer, message: Message) -> None:
+    """Make the consumer read this message again on its next poll.
+
+    Needed when a message is left uncommitted: poll() has already moved past it,
+    and without rewinding the next commit would mark it as done too.
+    """
+
+    consumer.seek(TopicPartition(message.topic(), message.partition(), message.offset()))
 
 
 def failed_attempts(message: Message) -> int:
