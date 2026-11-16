@@ -1,3 +1,22 @@
+# Settings shared by the API, the workers and the topic setup, all built from the Dockerfile.
+x-app: &app
+  build: .
+  image: complaintflow
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    KAFKA_BOOTSTRAP_SERVERS: kafka:9093
+    DATABASE_URL: postgresql://complaintflow:complaintflow@postgres:5432/complaintflow
+    REDIS_URL: redis://redis:6379/0
+    LOG_FORMAT: json
+  depends_on:
+    kafka-init:
+      condition: service_completed_successfully
+    postgres:
+      condition: service_healthy
+  restart: on-failure
+
 services:
   kafka:
     image: apache/kafka:4.4.0
@@ -10,7 +29,8 @@ services:
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9091
 
-      # HOST is for clients outside Docker, DOCKER for other containers
+      # HOST: for code run outside Docker, at localhost:9092
+      # DOCKER: for other containers, at kafka:9093
       KAFKA_LISTENERS: CONTROLLER://localhost:9091,HOST://0.0.0.0:9092,DOCKER://0.0.0.0:9093
       KAFKA_ADVERTISED_LISTENERS: HOST://localhost:9092,DOCKER://kafka:9093
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,HOST:PLAINTEXT,DOCKER:PLAINTEXT
@@ -58,6 +78,31 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  # Creates the Kafka topics, then exits; the services below wait for it to finish
+  kafka-init:
+    <<: *app
+    command: ["python", "-m", "scripts.create_topics"]
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    <<: *app
+    ports:
+      - "8000:8000"
+
+  baseline-worker:
+    <<: *app
+    command: ["python", "-m", "workers.baseline_worker"]
+    volumes:
+      # Model files are not in the image; see docs/decisions.md
+      - ./models:/app/models:ro
+
+  retry-worker:
+    <<: *app
+    command: ["python", "-m", "workers.retry_worker"]
 
 volumes:
   postgres-data:
