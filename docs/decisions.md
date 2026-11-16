@@ -4,6 +4,7 @@ Every change to a "starting value" from the spec's Decisions table, and every an
 
 ## 2026-11-15
 
+- **Routing rule (starting value): the baseline's answer is kept only if product and issue confidence both reach the threshold (0.80) and the product-issue pair was seen in training; everything else goes to the LLM.** This is the cautious choice: with today's model almost every complaint will go to the LLM, because issue confidence never reaches 0.80. The threshold, a separate issue threshold, or isotonic calibration will be decided with the evaluation results (see the entry below).
 - **To revisit when tuning thresholds: routing on product confidence alone.** The baseline's issue confidence never reaches 0.80 on validation (it is underconfident: 0.73 confidence is right 98% of the time), and overall issue accuracy is 53%. Routing only on product confidence would let complaints through with weak issue predictions. The routing rule, the thresholds, and possibly the calibration method (isotonic instead of sigmoid) should be decided with the evaluation results rather than now. No change made yet.
 
 ## 2026-11-14
