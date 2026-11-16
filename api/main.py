@@ -85,7 +85,7 @@ class ComplaintIn(BaseModel):
 
 class ComplaintAccepted(BaseModel):
     complaint_id: str
-    status: Literal["processing"] = "processing"
+    status: Literal["queued"] = "queued"
 
 
 class ResultOut(BaseModel):
@@ -112,7 +112,7 @@ class ComplaintOut(BaseModel):
     state: str | None = None
     source: str
     received_at: datetime
-    status: Literal["processing"] | ResultStatus
+    status: Literal["queued"] | ResultStatus
     result: ResultOut | None = None
 
 
@@ -210,7 +210,7 @@ def submit_complaint(
 def get_complaint_status(
     complaint_id: str, conn: psycopg.Connection = Depends(get_conn)
 ) -> ComplaintOut:
-    """A complaint and its classification. Status is "processing" until a result is saved."""
+    """A complaint and its classification. Status is "queued" until a result is saved."""
 
     complaint = get_complaint(conn, complaint_id)
     if complaint is None:
@@ -227,6 +227,6 @@ def get_complaint_status(
         state=complaint["state"],
         source=complaint["source"],
         received_at=complaint["received_at"],
-        status=result.status if result else "processing",
+        status=result.status if result else "queued",
         result=to_result_out(result) if result else None,
     )

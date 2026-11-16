@@ -100,7 +100,7 @@ def test_submit_saves_and_queues_the_complaint(make_app):
 
     assert response.status_code == 202
     body = response.json()
-    assert body["status"] == "processing"
+    assert body["status"] == "queued"
     assert body["complaint_id"].startswith("api-")
 
     [saved] = app.saved
@@ -184,7 +184,7 @@ def test_get_unknown_complaint_returns_404(make_app):
     assert response.status_code == 404
 
 
-def test_get_complaint_without_a_result_is_processing(make_app):
+def test_get_complaint_without_a_result_is_queued(make_app):
     app = make_app()
     app.complaints["8123456"] = stored_complaint()
 
@@ -192,7 +192,7 @@ def test_get_complaint_without_a_result_is_processing(make_app):
 
     assert response.status_code == 200
     body = response.json()
-    assert (body["status"], body["result"]) == ("processing", None)
+    assert (body["status"], body["result"]) == ("queued", None)
     assert body["narrative"] == NARRATIVE
 
 
