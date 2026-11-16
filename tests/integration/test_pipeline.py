@@ -40,6 +40,8 @@ pytestmark = pytest.mark.integration
 ALWAYS_TRUST = 0.0
 NEVER_TRUST = 1.01
 
+FAR_FUTURE = datetime(2100, 1, 1, tzinfo=timezone.utc)
+
 PAIRS = {
     ("Credit card", "Fees or interest"): "annual fee charged twice on my card statement",
     ("Mortgage", "Trouble during payment process"): "mortgage payment lost by the servicer escrow",
@@ -227,8 +229,8 @@ def test_message_that_always_fails_is_dead_lettered_after_the_last_retry(setting
         # Counts up each round only if the attempt header survived the trip through Kafka
         assert decode(retry_message, FailedMessage).retry.attempt == attempt
 
-        # Skip the real 5s, 30s and 120s waits
-        retry_worker.handle(retry_message, producer, sleep=lambda seconds: None)
+        # Pretend the wait is over, skipping the real 5s, 30s and 120s backoff
+        assert retry_worker.handle(retry_message, producer, now=FAR_FUTURE) == 0
         commit(retries, retry_message)
 
     baseline.close()

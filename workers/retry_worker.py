@@ -3,8 +3,8 @@
 Usage (from the project root, with Docker running):
     uv run python -m workers.retry_worker
 
-Reads complaints.retry, waits until each message's not_before time, then sends
-the original message back to the topic it failed on. Stop it with Ctrl+C.
+Reads complaints.retry and, once each message's not_before time has passed,
+sends the original message back to the topic it failed on. Stop it with Ctrl+C.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ import time
 from collections.abc import Callable
 from datetime import datetime, timezone
 
-from confluent_kafka import Message, Producer
+from confluent_kafka import Consumer, KafkaException, Message, Producer, TopicPartition
 from pydantic import ValidationError
 
 from pipeline.kafka import (
@@ -34,11 +34,12 @@ GROUP_ID = "retry-worker"
 log = logging.getLogger("retry_worker")
 
 
-def handle(message: Message, producer: Producer, sleep: Callable[[float], None] = time.sleep) -> None:
-    """Wait until the message is due, then send the original back to the topic it failed on.
+def handle(message: Message, producer: Producer, now: datetime | None = None) -> float:
+    """Send the original back to the topic it failed on, if it is due.
 
-    Messages are handled in order, so a long wait holds up the ones behind it on
-    the same partition. With waits of at most a couple of minutes that is fine.
+    Returns 0 once the message is dealt with (resent, or dead-lettered if invalid),
+    or the number of seconds left to wait if it is not due yet. Tests pass a
+    later `now` to skip the wait.
     """
 
     try:
@@ -46,25 +47,71 @@ def handle(message: Message, producer: Producer, sleep: Callable[[float], None] 
     except ValidationError as error:
         dead_letter(producer, message, f"Invalid retry message: {error}")
         log.warning("Sent invalid message at offset %s to the dead-letter topic", message.offset())
-        return
+        return 0.0
 
-    wait = (failed.retry.not_before - datetime.now(timezone.utc)).total_seconds()
+    now = now or datetime.now(timezone.utc)
+    wait = (failed.retry.not_before - now).total_seconds()
     if wait > 0:
-        sleep(wait)
+        return wait
 
     key = message.key().decode("utf-8") if message.key() else ""
     resend(producer, key, failed)
 
     log.info("Resent %s to %s (attempt %s)", key, failed.retry.target_topic, failed.retry.attempt + 1)
+    return 0.0
+
+
+class PausedPartitions:
+    """Partitions whose next message is not due yet, and when to start reading each again.
+
+    Messages in a partition must be handled in order, so a message that has to
+    wait holds up the ones behind it. Pausing only its partition lets the worker
+    keep handling messages in the other partitions meanwhile.
+    """
+
+    def __init__(self, consumer: Consumer, clock: Callable[[], float] = time.monotonic):
+        self.consumer = consumer
+        self.clock = clock
+        self.resume_at: dict[tuple[str, int], float] = {}
+
+    def pause(self, message: Message, seconds: float) -> None:
+        """Stop reading this message's partition, and read this message again when it resumes."""
+
+        partition = TopicPartition(message.topic(), message.partition())
+        self.consumer.pause([partition])
+
+        # poll() has already moved past this message, so move back to it
+        rewind(self.consumer, message)
+
+        self.resume_at[(message.topic(), message.partition())] = self.clock() + seconds
+
+    def resume_due(self) -> None:
+        """Start reading again every partition whose wait is over."""
+
+        now = self.clock()
+
+        for (topic, number), at in list(self.resume_at.items()):
+            if now < at:
+                continue
+
+            del self.resume_at[(topic, number)]
+            try:
+                self.consumer.resume([TopicPartition(topic, number)])
+            except KafkaException:
+                # The partition was handed to another worker while paused; it reads it from there
+                log.info("Partition %s-%s is no longer assigned to this worker", topic, number)
 
 
 def run() -> None:
     producer = make_producer()
     consumer = make_consumer(GROUP_ID, [TOPIC_RETRY])
+    paused = PausedPartitions(consumer)
     log.info("Waiting for messages on %s", TOPIC_RETRY)
 
     try:
         while True:
+            paused.resume_due()
+
             message = consumer.poll(1.0)
             if message is None:
                 continue
@@ -74,12 +121,15 @@ def run() -> None:
                 continue
 
             try:
-                handle(message, producer)
+                wait = handle(message, producer)
             except Exception:
                 # Usually Kafka refusing the resend; keep the message and try again shortly
                 log.exception("Failed at offset %s, trying again shortly", message.offset())
-                rewind(consumer, message)
-                time.sleep(5)
+                paused.pause(message, 5)
+                continue
+
+            if wait > 0:
+                paused.pause(message, wait)
                 continue
 
             commit(consumer, message)
