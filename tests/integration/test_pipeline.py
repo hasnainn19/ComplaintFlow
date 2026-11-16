@@ -63,13 +63,6 @@ def classifier(tmp_path_factory) -> BaselineClassifier:
     return BaselineClassifier.load(model_dir)
 
 
-@pytest.fixture(scope="module")
-def settings(database_url, kafka_bootstrap) -> Settings:
-    return Settings(
-        _env_file=None, database_url=database_url, kafka_bootstrap_servers=kafka_bootstrap
-    )
-
-
 def new_complaint() -> ComplaintMessage:
     """A complaint with a fresh ID, so tests sharing the Kafka topics never see each other's messages."""
 

@@ -11,19 +11,19 @@ import os
 # This must run before testcontainers is imported, which is why it lives in conftest.py.
 os.environ.setdefault("TESTCONTAINERS_RYUK_DISABLED", "true")
 
-import time  # noqa: E402
-from pathlib import Path  # noqa: E402
+import time
+from pathlib import Path
 
-import psycopg  # noqa: E402
-import pytest  # noqa: E402
-from confluent_kafka import KafkaException  # noqa: E402
-from confluent_kafka.admin import AdminClient  # noqa: E402
-from testcontainers.core.container import DockerContainer  # noqa: E402
-from testcontainers.community.postgres import PostgresContainer  # noqa: E402
+import psycopg
+import pytest
+from confluent_kafka import KafkaException
+from confluent_kafka.admin import AdminClient
+from testcontainers.core.container import DockerContainer
+from testcontainers.community.postgres import PostgresContainer
 
-from pipeline import db  # noqa: E402
-from pipeline.config import Settings  # noqa: E402
-from scripts.create_topics import create_topics  # noqa: E402
+from pipeline import db
+from pipeline.config import Settings
+from scripts.create_topics import create_topics
 
 MIGRATION = Path(__file__).parents[2] / "migrations" / "001_init.sql"
 
@@ -107,3 +107,15 @@ def wait_for_kafka(address: str, timeout: float = 120.0) -> None:
             if time.monotonic() > deadline:
                 raise
             time.sleep(1)
+
+
+@pytest.fixture(scope="session")
+def settings(database_url, kafka_bootstrap) -> Settings:
+    """Settings pointing at the test containers, for code that needs both Postgres and Kafka.
+
+    Asking for this starts Kafka, so tests that only use the database ask for `conn` instead.
+    """
+
+    return Settings(
+        _env_file=None, database_url=database_url, kafka_bootstrap_servers=kafka_bootstrap
+    )
