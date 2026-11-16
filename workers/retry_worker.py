@@ -4,7 +4,8 @@ Usage (from the project root, with Docker running):
     uv run python -m workers.retry_worker
 
 Reads complaints.retry and, once each message's not_before time has passed,
-sends the original message back to the topic it failed on. Stop it with Ctrl+C.
+sends the original message back to the topic it failed on. Stop it with Ctrl+C;
+it finishes the current message first.
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ from pipeline.kafka import (
     rewind,
 )
 from pipeline.schemas import FailedMessage
+from pipeline.shutdown import StopRequest
 
 GROUP_ID = "retry-worker"
 
@@ -108,8 +110,10 @@ def run() -> None:
     paused = PausedPartitions(consumer)
     log.info("Waiting for messages on %s", TOPIC_RETRY)
 
+    stop = StopRequest()
+
     try:
-        while True:
+        while not stop.requested:
             paused.resume_due()
 
             message = consumer.poll(1.0)
@@ -135,11 +139,13 @@ def run() -> None:
             commit(consumer, message)
 
     except KeyboardInterrupt:
-        log.info("Stopping")
+        # Asked to stop a second time: the current message is left uncommitted and read again later
+        log.info("Stopping immediately")
 
     finally:
         consumer.close()
         producer.flush(10)
+        log.info("Stopped")
 
 
 def main() -> None:

@@ -5,7 +5,7 @@ Usage (from the project root, with Docker running):
 
 Reads complaints.raw, saves each complaint, and either saves the baseline's
 answer (publishing it to complaints.classified) or forwards the complaint to
-complaints.needs_llm. Stop it with Ctrl+C.
+complaints.needs_llm. Stop it with Ctrl+C; it finishes the current complaint first.
 """
 
 from __future__ import annotations
@@ -36,6 +36,7 @@ from pipeline.kafka import (
 )
 from pipeline.routing import route
 from pipeline.schemas import ClassifiedEvent, ComplaintMessage, NeedsLLMMessage
+from pipeline.shutdown import StopRequest
 
 GROUP_ID = "baseline-worker"
 
@@ -125,8 +126,10 @@ def run(settings: Settings | None = None) -> None:
     consumer = make_consumer(GROUP_ID, [TOPIC_RAW], settings)
     log.info("Loaded %s, waiting for complaints on %s", classifier.version, TOPIC_RAW)
 
+    stop = StopRequest()
+
     try:
-        while True:
+        while not stop.requested:
             message = consumer.poll(1.0)
             if message is None:
                 continue
@@ -152,12 +155,14 @@ def run(settings: Settings | None = None) -> None:
             commit(consumer, message)
 
     except KeyboardInterrupt:
-        log.info("Stopping")
+        # Asked to stop a second time: the current message is left uncommitted and read again later
+        log.info("Stopping immediately")
 
     finally:
         consumer.close()
         producer.flush(10)
         conn.close()
+        log.info("Stopped")
 
 
 def main() -> None:
