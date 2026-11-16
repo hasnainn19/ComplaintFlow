@@ -13,6 +13,7 @@ from __future__ import annotations
 import logging
 import time
 from datetime import datetime, timezone
+from typing import Literal
 
 import psycopg
 from confluent_kafka import Consumer, Message, Producer
@@ -25,21 +26,28 @@ from pipeline.kafka import (
     TOPIC_CLASSIFIED,
     TOPIC_NEEDS_LLM,
     TOPIC_RAW,
+    TOPIC_RETRY,
     commit,
     dead_letter,
     decode,
+    failed_attempts,
     make_consumer,
     make_producer,
+    message_key,
     retry_later,
     rewind,
     send,
 )
-from pipeline.logs import setup_logging
+from pipeline.logs import log_processed, setup_logging
 from pipeline.routing import route
 from pipeline.schemas import ClassifiedEvent, ComplaintMessage, NeedsLLMMessage
 from pipeline.shutdown import StopRequest
 
 GROUP_ID = "baseline-worker"
+
+# Where a message went: a baseline result, on to the LLM, or the dead-letter topic.
+# The loop adds "retry" when handle() raises.
+Outcome = Literal["baseline", "needs_llm", "dlq"]
 
 log = logging.getLogger("baseline_worker")
 
@@ -50,8 +58,8 @@ def handle(
     conn: psycopg.Connection,
     producer: Producer,
     threshold: float,
-) -> None:
-    """Process one message from complaints.raw.
+) -> Outcome:
+    """Process one message from complaints.raw and return where it went.
 
     Safe to run more than once for the same message: the complaint and result
     are only saved once, and downstream steps tolerate a repeated message.
@@ -63,36 +71,37 @@ def handle(
     except ValidationError as error:
         # Retrying cannot fix a malformed message, so park it straight away
         dead_letter(producer, message, f"Invalid message: {error}")
-        log.warning("Sent invalid message at offset %s to the dead-letter topic", message.offset())
-        return
+        return "dlq"
 
     insert_complaint(conn, complaint)
 
     guess = classifier.predict(complaint.narrative)
-    outcome = route(complaint, guess, classifier.is_known_pair(guess), threshold)
+    decision = route(complaint, guess, classifier.is_known_pair(guess), threshold)
 
-    if isinstance(outcome, NeedsLLMMessage):
-        send(producer, TOPIC_NEEDS_LLM, complaint.complaint_id, outcome)
-        log.info("%s -> needs LLM", complaint.complaint_id)
-        return
+    if isinstance(decision, NeedsLLMMessage):
+        send(producer, TOPIC_NEEDS_LLM, complaint.complaint_id, decision)
+        return "needs_llm"
 
     latency = datetime.now(timezone.utc) - complaint.enqueued_at
-    insert_result(conn, outcome.model_copy(update={"latency_ms": int(latency.total_seconds() * 1000)}))
+    latency_ms = int(latency.total_seconds() * 1000)
+    insert_result(conn, decision.model_copy(update={"latency_ms": latency_ms}))
 
     # Publish the saved row, so a repeated message announces the same result again
     saved = get_result(conn, complaint.complaint_id)
     event = ClassifiedEvent(complaint_id=complaint.complaint_id, event="created", result=saved)
     send(producer, TOPIC_CLASSIFIED, complaint.complaint_id, event)
-    log.info("%s -> %s / %s", complaint.complaint_id, saved.product, saved.issue)
+
+    return "baseline"
 
 
 def schedule_retry(
     consumer: Consumer, producer: Producer, message: Message, error: Exception, settings: Settings
-) -> bool:
+) -> str | None:
     """Hand a failed message to the retry topic so the worker can move on to the next one.
 
-    Returns False if even that failed (usually Kafka itself is down). The message
-    is then read again after a pause, and must not be committed.
+    Returns the topic it went to: the retry topic, or the dead-letter topic after
+    the last attempt. Returns None if even that failed (usually Kafka itself is
+    down); the message is then read again after a pause, and must not be committed.
     """
 
     try:
@@ -101,10 +110,9 @@ def schedule_retry(
         log.exception("Could not schedule a retry, trying the message again shortly")
         rewind(consumer, message)
         time.sleep(5)
-        return False
+        return None
 
-    log.warning("Sent offset %s to %s", message.offset(), topic)
-    return True
+    return topic
 
 
 def reconnect(conn: psycopg.Connection, settings: Settings) -> psycopg.Connection:
@@ -144,16 +152,24 @@ def run(settings: Settings | None = None) -> None:
             if conn.broken or conn.closed:
                 conn = reconnect(conn, settings)
 
+            started = time.monotonic()
+            attempt = failed_attempts(message) + 1
+
             try:
-                handle(message, classifier, conn, producer, settings.baseline_confidence_threshold)
+                outcome = handle(
+                    message, classifier, conn, producer, settings.baseline_confidence_threshold
+                )
             except Exception as error:
                 log.exception("Failed at offset %s", message.offset())
 
-                if not schedule_retry(consumer, producer, message, error, settings):
+                topic = schedule_retry(consumer, producer, message, error, settings)
+                if topic is None:
                     continue
+                outcome = "retry" if topic == TOPIC_RETRY else "dlq"
 
             # Committed after success or after a retry was scheduled: either way it is taken care of
             commit(consumer, message)
+            log_processed(log, message_key(message), outcome, started, attempt)
 
     except KeyboardInterrupt:
         # Asked to stop a second time: the current message is left uncommitted and read again later

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from datetime import datetime, timezone
 from typing import Literal
 
@@ -54,3 +55,24 @@ def setup_logging(worker: str, log_format: Literal["text", "json"] = "text") -> 
 
     # force replaces any handlers set up earlier, so this always wins
     logging.basicConfig(level=logging.INFO, handlers=[handler], force=True)
+
+
+def log_processed(
+    log: logging.Logger, complaint_id: str, outcome: str, started: float, attempt: int | None
+) -> None:
+    """Log the one line written for every message a worker finishes with.
+
+    `started` is the time.monotonic() reading taken when the worker picked the message up.
+    """
+
+    latency_ms = round((time.monotonic() - started) * 1000)
+    fields = {
+        "complaint_id": complaint_id,
+        "outcome": outcome,
+        "latency_ms": latency_ms,
+        "attempt": attempt,
+    }
+
+    log.info(
+        "%s -> %s (%d ms, attempt %s)", complaint_id, outcome, latency_ms, attempt, extra=fields
+    )

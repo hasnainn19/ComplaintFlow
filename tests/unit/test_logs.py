@@ -5,10 +5,11 @@ from __future__ import annotations
 import json
 import logging
 import sys
+import time
 
 import pytest
 
-from pipeline.logs import JsonFormatter, setup_logging
+from pipeline.logs import JsonFormatter, log_processed, setup_logging
 
 
 def make_record(**extra) -> logging.LogRecord:
@@ -72,3 +73,14 @@ def test_setup_logging_uses_the_chosen_format(restore_logging, log_format, forma
 
     [handler] = logging.root.handlers
     assert type(handler.formatter) is formatter_type
+
+
+def test_log_processed_writes_one_line_with_the_message_fields(caplog):
+    caplog.set_level(logging.INFO)
+
+    log_processed(logging.getLogger("test"), "8123456", "needs_llm", time.monotonic(), attempt=1)
+
+    [record] = caplog.records
+    assert record.getMessage().startswith("8123456 -> needs_llm (")
+    assert (record.complaint_id, record.outcome, record.attempt) == ("8123456", "needs_llm", 1)
+    assert record.latency_ms >= 0

@@ -26,10 +26,11 @@ from pipeline.kafka import (
     decode,
     make_consumer,
     make_producer,
+    message_key,
     resend,
     rewind,
 )
-from pipeline.logs import setup_logging
+from pipeline.logs import log_processed, setup_logging
 from pipeline.schemas import FailedMessage
 from pipeline.shutdown import StopRequest
 
@@ -46,11 +47,13 @@ def handle(message: Message, producer: Producer, now: datetime | None = None) ->
     later `now` to skip the wait.
     """
 
+    started = time.monotonic()
+
     try:
         failed = decode(message, FailedMessage)
     except ValidationError as error:
         dead_letter(producer, message, f"Invalid retry message: {error}")
-        log.warning("Sent invalid message at offset %s to the dead-letter topic", message.offset())
+        log_processed(log, message_key(message), "dlq", started, attempt=None)
         return 0.0
 
     now = now or datetime.now(timezone.utc)
@@ -58,10 +61,11 @@ def handle(message: Message, producer: Producer, now: datetime | None = None) ->
     if wait > 0:
         return wait
 
-    key = message.key().decode("utf-8") if message.key() else ""
+    key = message_key(message)
     resend(producer, key, failed)
 
-    log.info("Resent %s to %s (attempt %s)", key, failed.retry.target_topic, failed.retry.attempt + 1)
+    # The attempt logged is the one this resend starts
+    log_processed(log, key, "resent", started, attempt=failed.retry.attempt + 1)
     return 0.0
 
 

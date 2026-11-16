@@ -118,6 +118,12 @@ def produce_and_wait(
         raise KafkaDeliveryError(f"Failed to send to {topic}: {errors[0]}")
 
 
+def message_key(message: Message) -> str:
+    """The message's key as text: the complaint ID, or "" if it has none."""
+
+    return message.key().decode("utf-8") if message.key() else ""
+
+
 def decode(message: Message, model: type[M]) -> M:
     """Parse a received message's value into the given schema; raises pydantic.ValidationError if invalid."""
 
@@ -146,7 +152,7 @@ def original_payload(message: Message) -> dict[str, Any]:
 def dead_letter(producer: Producer, message: Message, error: str, attempt: int = 1) -> None:
     """Park a message that cannot be processed on the dead-letter topic, with the reason."""
 
-    key = message.key().decode("utf-8") if message.key() else ""
+    key = message_key(message)
 
     failed = FailedMessage(
         message=original_payload(message),
@@ -200,7 +206,7 @@ def retry_later(
         return TOPIC_DLQ
 
     delay = settings.retry_delays[attempt - 1]
-    key = message.key().decode("utf-8") if message.key() else ""
+    key = message_key(message)
 
     failed = FailedMessage(
         message=original_payload(message),

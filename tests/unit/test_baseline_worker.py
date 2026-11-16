@@ -101,16 +101,18 @@ def db(monkeypatch):
     return FakeDatabase(monkeypatch)
 
 
-def run_handle(classifier, producer, value: bytes = None):
+def run_handle(classifier, producer, value: bytes = None) -> str:
     message = FakeMessage(value if value is not None else COMPLAINT.model_dump_json().encode())
-    worker.handle(message, classifier, conn=None, producer=producer, threshold=0.80)
+
+    return worker.handle(message, classifier, conn=None, producer=producer, threshold=0.80)
 
 
 def test_confident_complaint_is_saved_and_announced(db):
     producer = FakeProducer()
 
-    run_handle(FakeClassifier(0.95, 0.90), producer)
+    outcome = run_handle(FakeClassifier(0.95, 0.90), producer)
 
+    assert outcome == "baseline"
     assert "8123456" in db.complaints
     result = db.results["8123456"]
     assert (result.product, result.decided_by) == ("Credit card", "baseline")
@@ -124,8 +126,9 @@ def test_confident_complaint_is_saved_and_announced(db):
 def test_unsure_complaint_is_saved_and_sent_to_the_llm_topic(db):
     producer = FakeProducer()
 
-    run_handle(FakeClassifier(0.95, 0.56), producer)
+    outcome = run_handle(FakeClassifier(0.95, 0.56), producer)
 
+    assert outcome == "needs_llm"
     assert "8123456" in db.complaints
     assert db.results == {}
 
@@ -150,8 +153,9 @@ def test_repeated_message_saves_once_and_announces_again(db):
 def test_invalid_message_goes_to_the_dead_letter_topic(db, value):
     producer = FakeProducer()
 
-    run_handle(FakeClassifier(0.95, 0.90), producer, value=value)
+    outcome = run_handle(FakeClassifier(0.95, 0.90), producer, value=value)
 
+    assert outcome == "dlq"
     assert db.complaints == {}
 
     [(topic, _, sent)] = producer.sent

@@ -15,6 +15,7 @@ from pipeline.kafka import (
     KafkaDeliveryError,
     decode,
     failed_attempts,
+    message_key,
     resend,
     retry_later,
     send,
@@ -164,3 +165,7 @@ def test_resend_sends_the_original_back_with_its_attempt_count():
     assert (topic, key) == ("complaints.raw", b"1")
     assert json.loads(value) == original
     assert producer.headers == {ATTEMPT_HEADER: "2"}
+
+
+def test_message_key_is_the_key_as_text():
+    assert message_key(FakeMessage(b"{}")) == "8123456"

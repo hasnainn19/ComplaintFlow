@@ -85,7 +85,8 @@ def retry_message(not_before: datetime, attempt: int = 2) -> FakeMessage:
     return FakeMessage(failed.model_dump_json().encode())
 
 
-def test_due_message_is_sent_back_unchanged_with_its_attempt_count():
+def test_due_message_is_sent_back_unchanged_with_its_attempt_count(caplog):
+    caplog.set_level("INFO")
     producer = FakeProducer()
 
     wait = worker.handle(retry_message(NOW - timedelta(seconds=1), attempt=2), producer, now=NOW)
@@ -95,6 +96,9 @@ def test_due_message_is_sent_back_unchanged_with_its_attempt_count():
     assert (topic, key) == ("complaints.raw", b"8123456")
     assert json.loads(value) == ORIGINAL
     assert headers == {ATTEMPT_HEADER: "2"}
+
+    [record] = caplog.records
+    assert (record.complaint_id, record.outcome, record.attempt) == ("8123456", "resent", 3)
 
 
 def test_message_not_yet_due_reports_the_wait_and_sends_nothing():
