@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from datetime import date, datetime, timezone
+
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
 from api import main
-from pipeline.schemas import ComplaintMessage
+from pipeline.schemas import ComplaintMessage, ResultRecord
 
 NARRATIVE = "I was charged a late fee even though I paid on time."
 
@@ -30,12 +32,14 @@ class FakeProducer:
 
 
 class FakeApp:
-    """What the tests can inspect after a request: the fake producer and the saved complaints."""
+    """The test client plus the fakes behind it, so tests can set up and inspect data."""
 
     def __init__(self, client: TestClient, producer: FakeProducer, saved: list):
         self.client = client
         self.producer = producer
         self.saved = saved
+        self.complaints = {}
+        self.results = {}
 
 
 @pytest.fixture
@@ -56,7 +60,11 @@ def make_app(monkeypatch):
         main.app.dependency_overrides[main.get_producer] = lambda: producer
         main.app.dependency_overrides[main.get_conn] = lambda: None
 
-        return FakeApp(TestClient(main.app), producer, saved)
+        app = FakeApp(TestClient(main.app), producer, saved)
+        monkeypatch.setattr(main, "get_complaint", lambda conn, cid: app.complaints.get(cid))
+        monkeypatch.setattr(main, "get_result", lambda conn, cid: app.results.get(cid))
+
+        return app
 
     yield build
 
@@ -151,3 +159,86 @@ def test_submit_returns_503_when_the_database_is_down(make_app, monkeypatch):
 
     assert response.status_code == 503
     assert response.json() == {"detail": "Database unavailable"}
+
+
+def stored_complaint(complaint_id: str = "8123456") -> dict:
+    """A complaints-table row as the database returns it, including the evaluation labels."""
+
+    return {
+        "complaint_id": complaint_id,
+        "narrative": NARRATIVE,
+        "date_received": date(2026, 7, 1),
+        "company": "EXAMPLE BANK",
+        "state": "DE",
+        "tags": [],
+        "source": "replay",
+        "true_product": "Credit card",
+        "true_issue": "Fees or interest",
+        "received_at": datetime(2026, 11, 16, 2, 0, tzinfo=timezone.utc),
+    }
+
+
+def test_get_unknown_complaint_returns_404(make_app):
+    response = make_app().client.get("/complaints/does-not-exist")
+
+    assert response.status_code == 404
+
+
+def test_get_complaint_without_a_result_is_processing(make_app):
+    app = make_app()
+    app.complaints["8123456"] = stored_complaint()
+
+    response = app.client.get("/complaints/8123456")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["status"], body["result"]) == ("processing", None)
+    assert body["narrative"] == NARRATIVE
+
+
+def test_get_complaint_with_a_result_shows_it(make_app):
+    app = make_app()
+    app.complaints["8123456"] = stored_complaint()
+    app.results["8123456"] = ResultRecord(
+        complaint_id="8123456",
+        product="Credit card",
+        issue="Fees or interest",
+        decided_by="baseline",
+        status="done",
+        baseline_product_conf=0.95,
+        baseline_issue_conf=0.88,
+        baseline_version="baseline-v1",
+        cost_usd=0.0,
+        created_at=datetime(2026, 11, 16, 2, 0, 1, tzinfo=timezone.utc),
+    )
+
+    body = app.client.get("/complaints/8123456").json()
+
+    assert body["status"] == "done"
+    result = body["result"]
+    assert (result["product"], result["issue"], result["decided_by"]) == (
+        "Credit card",
+        "Fees or interest",
+        "baseline",
+    )
+    assert result["baseline_issue_confidence"] == 0.88
+    assert result["decided_at"].startswith("2026-11-16T02:00:01")
+
+
+def test_get_complaint_never_returns_internal_fields(make_app):
+    app = make_app()
+    app.complaints["8123456"] = stored_complaint()
+    app.results["8123456"] = ResultRecord(
+        complaint_id="8123456",
+        product="Credit card",
+        issue="Fees or interest",
+        decided_by="llm",
+        status="done",
+        input_tokens=900,
+        cost_usd=0.002,
+    )
+
+    body = app.client.get("/complaints/8123456").json()
+
+    assert "true_product" not in body and "true_issue" not in body
+    assert "cost_usd" not in body["result"] and "input_tokens" not in body["result"]

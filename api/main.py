@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterator
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Literal
 from uuid import uuid4
 
@@ -22,9 +22,16 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from pipeline.config import get_settings
-from pipeline.db import connect, insert_complaint
+from pipeline.db import connect, get_complaint, get_result, insert_complaint
 from pipeline.kafka import TOPIC_RAW, KafkaDeliveryError, make_producer, send
-from pipeline.schemas import ComplaintMessage
+from pipeline.schemas import (
+    ComplaintMessage,
+    DecidedBy,
+    ResultRecord,
+    ResultStatus,
+    ReviewReason,
+    Urgency,
+)
 
 log = logging.getLogger("api")
 
@@ -79,6 +86,50 @@ class ComplaintIn(BaseModel):
 class ComplaintAccepted(BaseModel):
     complaint_id: str
     status: Literal["processing"] = "processing"
+
+
+class ResultOut(BaseModel):
+    """The classification as shown to callers; costs and token counts stay internal."""
+
+    product: str
+    issue: str
+    urgency: Urgency | None = None
+    urgency_reason: str | None = None
+    summary: str | None = None
+    decided_by: DecidedBy
+    review_reason: ReviewReason | None = None
+    baseline_product_confidence: float | None = None
+    baseline_issue_confidence: float | None = None
+    llm_confidence: float | None = None
+    decided_at: datetime | None = None
+
+
+class ComplaintOut(BaseModel):
+    complaint_id: str
+    narrative: str
+    date_received: date | None = None
+    company: str | None = None
+    state: str | None = None
+    source: str
+    received_at: datetime
+    status: Literal["processing"] | ResultStatus
+    result: ResultOut | None = None
+
+
+def to_result_out(result: ResultRecord) -> ResultOut:
+    return ResultOut(
+        product=result.product,
+        issue=result.issue,
+        urgency=result.urgency,
+        urgency_reason=result.urgency_reason,
+        summary=result.summary,
+        decided_by=result.decided_by,
+        review_reason=result.review_reason,
+        baseline_product_confidence=result.baseline_product_conf,
+        baseline_issue_confidence=result.baseline_issue_conf,
+        llm_confidence=result.llm_confidence,
+        decided_at=result.updated_at or result.created_at,
+    )
 
 
 def check_postgres() -> None:
@@ -144,3 +195,29 @@ def submit_complaint(
         raise HTTPException(status_code=503, detail="Could not queue the complaint, please retry")
 
     return ComplaintAccepted(complaint_id=complaint.complaint_id)
+
+
+@app.get("/complaints/{complaint_id}", response_model=ComplaintOut)
+def get_complaint_status(
+    complaint_id: str, conn: psycopg.Connection = Depends(get_conn)
+) -> ComplaintOut:
+    """A complaint and its classification. Status is "processing" until a result is saved."""
+
+    complaint = get_complaint(conn, complaint_id)
+    if complaint is None:
+        raise HTTPException(status_code=404, detail="Complaint not found")
+
+    result = get_result(conn, complaint_id)
+
+    # Fields are copied one by one so the CFPB labels kept for evaluation are never returned
+    return ComplaintOut(
+        complaint_id=complaint["complaint_id"],
+        narrative=complaint["narrative"],
+        date_received=complaint["date_received"],
+        company=complaint["company"],
+        state=complaint["state"],
+        source=complaint["source"],
+        received_at=complaint["received_at"],
+        status=result.status if result else "processing",
+        result=to_result_out(result) if result else None,
+    )
