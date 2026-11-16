@@ -42,7 +42,10 @@ def connect(settings: Settings | None = None) -> psycopg.Connection:
 
     settings = settings or get_settings()
 
-    return psycopg.connect(settings.database_url, autocommit=True, row_factory=dict_row)
+    # Without a timeout, connecting while the database is down can hang for minutes
+    return psycopg.connect(
+        settings.database_url, autocommit=True, row_factory=dict_row, connect_timeout=5
+    )
 
 
 def insert_complaint(
