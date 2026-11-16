@@ -3,32 +3,15 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
-from pathlib import Path
 
 import psycopg
 import pytest
-from testcontainers.community.postgres import PostgresContainer
 
 from pipeline import db
 from pipeline.config import Settings
 from pipeline.schemas import ComplaintMessage, ResultRecord
 
 pytestmark = pytest.mark.integration
-
-MIGRATION = Path(__file__).parents[2] / "migrations" / "001_init.sql"
-
-
-@pytest.fixture(scope="module")
-def database_url():
-    """Start a throwaway PostgreSQL with the same image as docker-compose.yml and load the schema."""
-
-    with PostgresContainer("pgvector/pgvector:0.8.2-pg18", driver=None) as postgres:
-        url = postgres.get_connection_url()
-
-        with psycopg.connect(url, autocommit=True) as conn:
-            conn.execute(MIGRATION.read_text())
-
-        yield url
 
 
 @pytest.fixture
