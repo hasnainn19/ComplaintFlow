@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from pipeline.config import Settings
@@ -49,3 +51,24 @@ def test_secrets_are_hidden_when_printed(clean_env):
 
     assert "sk-real-key" not in repr(settings)
     assert settings.llm_api_key.get_secret_value() == "sk-real-key"
+
+
+def test_blank_variables_count_as_not_set(clean_env):
+    clean_env.setenv("EMBEDDING_DIM", "")
+    clean_env.setenv("LLM_PRICE_INPUT_PER_MTOK", "")
+    clean_env.setenv("FEW_SHOT_K", "")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.embedding_dim is None
+    assert settings.llm_price_input_per_mtok is None
+    assert settings.few_shot_k == 5
+
+
+def test_env_example_loads_as_is(clean_env):
+    """Copying .env.example to .env must give working settings."""
+
+    settings = Settings(_env_file=Path(__file__).parents[2] / ".env.example")
+
+    assert settings.kafka_bootstrap_servers == "localhost:9092"
+    assert settings.llm_api_key is None
