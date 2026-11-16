@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 from confluent_kafka import Consumer, KafkaException, Message, Producer, TopicPartition
 from pydantic import ValidationError
 
+from pipeline.config import get_settings
 from pipeline.kafka import (
     TOPIC_RETRY,
     commit,
@@ -28,6 +29,7 @@ from pipeline.kafka import (
     resend,
     rewind,
 )
+from pipeline.logs import setup_logging
 from pipeline.schemas import FailedMessage
 from pipeline.shutdown import StopRequest
 
@@ -149,7 +151,7 @@ def run() -> None:
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    setup_logging(GROUP_ID, get_settings().log_format)
     run()
 
 

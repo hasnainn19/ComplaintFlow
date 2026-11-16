@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -21,6 +22,7 @@ class Settings(BaseSettings):
     max_retry_attempts: int = 3
     retry_delays_seconds: str = "5,30,120"
     replay_rate_per_second: float = 5.0
+    log_format: Literal["text", "json"] = "text"
 
     # LLM, embeddings and cache
     redis_url: str = "redis://localhost:6379/0"

@@ -34,6 +34,7 @@ from pipeline.kafka import (
     rewind,
     send,
 )
+from pipeline.logs import setup_logging
 from pipeline.routing import route
 from pipeline.schemas import ClassifiedEvent, ComplaintMessage, NeedsLLMMessage
 from pipeline.shutdown import StopRequest
@@ -166,7 +167,7 @@ def run(settings: Settings | None = None) -> None:
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    setup_logging(GROUP_ID, get_settings().log_format)
     run()
 
 
