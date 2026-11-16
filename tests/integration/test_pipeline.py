@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 import time
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 from uuid import uuid4
 
 import pandas as pd
 import pytest
 from confluent_kafka import Consumer, Message
+from psycopg import sql
 
 from pipeline import db
 from pipeline.classifiers.baseline import BaselineClassifier
@@ -42,6 +47,8 @@ NEVER_TRUST = 1.01
 
 FAR_FUTURE = datetime(2100, 1, 1, tzinfo=timezone.utc)
 
+REPO_ROOT = Path(__file__).parents[2]
+
 PAIRS = {
     ("Credit card", "Fees or interest"): "annual fee charged twice on my card statement",
     ("Mortgage", "Trouble during payment process"): "mortgage payment lost by the servicer escrow",
@@ -49,7 +56,7 @@ PAIRS = {
 
 
 @pytest.fixture(scope="module")
-def classifier(tmp_path_factory) -> BaselineClassifier:
+def model_dir(tmp_path_factory) -> Path:
     """A tiny model trained on the fly, so the tests don't need the real model files."""
 
     rows = [
@@ -66,9 +73,14 @@ def classifier(tmp_path_factory) -> BaselineClassifier:
     frame = pd.DataFrame(rows)
 
     settings = tb.BaselineSettings(max_features=500, calibration_folds=2, n_jobs=1)
-    model_dir = tmp_path_factory.mktemp("baseline")
-    tb.save(tb.train(frame, frame, settings), model_dir)
+    directory = tmp_path_factory.mktemp("baseline")
+    tb.save(tb.train(frame, frame, settings), directory)
 
+    return directory
+
+
+@pytest.fixture(scope="module")
+def classifier(model_dir) -> BaselineClassifier:
     return BaselineClassifier.load(model_dir)
 
 
@@ -100,6 +112,48 @@ def poll_for(consumer: Consumer, key: str, timeout: float = 30.0) -> Message | N
             return message
 
     return None
+
+
+def count_rows(conn, table: str, complaint_ids: list[str]) -> int:
+    """How many rows in this table belong to the given complaints."""
+
+    query = sql.SQL("SELECT count(*) AS n FROM {} WHERE complaint_id = ANY(%s)").format(
+        sql.Identifier(table)
+    )
+
+    return conn.execute(query, (complaint_ids,)).fetchone()["n"]
+
+
+def wait_for_results(conn, complaint_ids: list[str], at_least: int, timeout: float) -> int:
+    """Poll the database until at least this many results are saved, or the timeout passes."""
+
+    deadline = time.monotonic() + timeout
+
+    while True:
+        count = count_rows(conn, "results", complaint_ids)
+        if count >= at_least or time.monotonic() > deadline:
+            return count
+        time.sleep(0.2)
+
+
+def start_worker(settings: Settings, model_dir: Path) -> subprocess.Popen:
+    """Run the real baseline worker as its own process, pointed at the test containers."""
+
+    env = {
+        **os.environ,
+        "KAFKA_BOOTSTRAP_SERVERS": settings.kafka_bootstrap_servers,
+        "DATABASE_URL": settings.database_url,
+        "BASELINE_MODEL_DIR": str(model_dir),
+        "BASELINE_CONFIDENCE_THRESHOLD": str(ALWAYS_TRUST),
+    }
+
+    return subprocess.Popen(
+        [sys.executable, "-m", "workers.baseline_worker"],
+        cwd=REPO_ROOT,
+        env=env,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
 
 
 def test_confident_complaint_is_saved_and_announced(settings, conn, classifier):
@@ -182,10 +236,7 @@ def test_crash_before_commit_redelivers_the_message_and_saves_once(settings, con
     second.close()
 
     # Processed twice, saved once
-    rows = conn.execute(
-        "SELECT count(*) AS n FROM results WHERE complaint_id = %s", (complaint.complaint_id,)
-    ).fetchone()
-    assert rows["n"] == 1
+    assert count_rows(conn, "results", [complaint.complaint_id]) == 1
 
     # Now that the offset is committed, the group does not see the message again
     third = make_consumer(group, [TOPIC_RAW], settings)
@@ -246,3 +297,34 @@ def test_message_that_always_fails_is_dead_lettered_after_the_last_retry(setting
     assert failed.retry.target_topic == TOPIC_RAW
     assert "OperationalError" in failed.retry.last_error
     assert ComplaintMessage.model_validate(failed.message) == complaint
+
+
+def test_worker_killed_mid_replay_loses_nothing_and_saves_nothing_twice(
+    settings, conn, model_dir
+):
+    producer = make_producer(settings)
+    complaints = [new_complaint() for _ in range(200)]
+    for complaint in complaints:
+        send(producer, TOPIC_RAW, complaint.complaint_id, complaint)
+    ids = [complaint.complaint_id for complaint in complaints]
+
+    # Kill the worker outright once it is part way through: no chance to finish or commit
+    first = start_worker(settings, model_dir)
+    done_at_kill = wait_for_results(conn, ids, at_least=20, timeout=60)
+    first.kill()
+    first.wait()
+
+    assert 0 < done_at_kill < len(ids), "the worker was not stopped part way through"
+
+    # Kafka hands the dead worker's partitions to the new one only after its session
+    # times out (45 seconds by default), so allow for that wait
+    second = start_worker(settings, model_dir)
+    try:
+        done = wait_for_results(conn, ids, at_least=len(ids), timeout=120)
+    finally:
+        second.terminate()
+        second.wait()
+
+    assert done == len(ids), f"{len(ids) - done} complaints were lost"
+
+    assert count_rows(conn, "complaints", ids) == len(ids)
