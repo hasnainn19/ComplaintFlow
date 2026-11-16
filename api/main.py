@@ -142,7 +142,7 @@ def check_kafka(producer: Producer) -> None:
     producer.list_topics(timeout=2)
 
 
-@app.get("/health")
+@app.get("/health", responses={503: {"description": "Postgres or Kafka is unavailable"}})
 def health(producer: Producer = Depends(get_producer)) -> JSONResponse:
     """Report whether Postgres and Kafka are reachable: 200 if both are, 503 if not."""
 
@@ -162,7 +162,12 @@ def health(producer: Producer = Depends(get_producer)) -> JSONResponse:
     return JSONResponse(status, status_code=200 if healthy else 503)
 
 
-@app.post("/complaints", status_code=202, response_model=ComplaintAccepted)
+@app.post(
+    "/complaints",
+    status_code=202,
+    response_model=ComplaintAccepted,
+    responses={503: {"description": "The database or Kafka is unavailable; retry later"}},
+)
 def submit_complaint(
     body: ComplaintIn,
     conn: psycopg.Connection = Depends(get_conn),
@@ -197,7 +202,11 @@ def submit_complaint(
     return ComplaintAccepted(complaint_id=complaint.complaint_id)
 
 
-@app.get("/complaints/{complaint_id}", response_model=ComplaintOut)
+@app.get(
+    "/complaints/{complaint_id}",
+    response_model=ComplaintOut,
+    responses={404: {"description": "Complaint not found"}},
+)
 def get_complaint_status(
     complaint_id: str, conn: psycopg.Connection = Depends(get_conn)
 ) -> ComplaintOut:
