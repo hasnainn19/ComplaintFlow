@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, TypeVar
 
 from confluent_kafka import Consumer, Message, Producer
@@ -20,6 +20,11 @@ TOPIC_RETRY = "complaints.retry"
 TOPIC_DLQ = "complaints.dlq"
 
 ALL_TOPICS = [TOPIC_RAW, TOPIC_NEEDS_LLM, TOPIC_REVIEW, TOPIC_CLASSIFIED, TOPIC_RETRY, TOPIC_DLQ]
+
+# How many times a message has already failed. Kept in a Kafka header (metadata sent
+# alongside the message) rather than in the message itself, so a retried complaint
+# is byte-for-byte the same message the worker originally received.
+ATTEMPT_HEADER = "retry-attempt"
 
 M = TypeVar("M", bound=BaseModel)
 
@@ -59,7 +64,14 @@ def make_consumer(group_id: str, topics: list[str], settings: Settings | None = 
     return consumer
 
 
-def send(producer: Producer, topic: str, key: str, message: BaseModel, timeout: float = 10.0) -> None:
+def send(
+    producer: Producer,
+    topic: str,
+    key: str,
+    message: BaseModel,
+    timeout: float = 10.0,
+    headers: dict[str, str] | None = None,
+) -> None:
     """Send one message and wait until Kafka confirms it was stored.
 
     Waiting makes each send slower, but a worker can then safely commit its own
@@ -72,11 +84,15 @@ def send(producer: Producer, topic: str, key: str, message: BaseModel, timeout: 
         if error is not None:
             errors.append(error)
 
+    # Only pass headers when there are some, so plain sends look exactly as before
+    extra = {"headers": headers} if headers else {}
+
     producer.produce(
         topic,
         key=key.encode("utf-8"),
         value=message.model_dump_json().encode("utf-8"),
         on_delivery=on_delivery,
+        **extra,
     )
 
     if producer.flush(timeout) > 0:
@@ -127,3 +143,48 @@ def dead_letter(producer: Producer, message: Message, error: str, attempt: int =
     )
 
     send(producer, TOPIC_DLQ, key, failed)
+
+
+def failed_attempts(message: Message) -> int:
+    """How many times this message has failed before; 0 for a message that has never been retried."""
+
+    # headers() is None, or a list of (name, bytes) pairs
+    for name, value in message.headers() or []:
+        if name == ATTEMPT_HEADER:
+            return int(value)
+
+    return 0
+
+
+def retry_later(
+    producer: Producer, message: Message, error: str, settings: Settings | None = None
+) -> str:
+    """Schedule a failed message to be tried again after a delay, or dead-letter it if it keeps failing.
+
+    With the default settings a message is retried after 5s, 30s and 120s, and
+    goes to the dead-letter topic if it fails a fourth time. Returns the topic
+    the message was sent to.
+    """
+
+    settings = settings or get_settings()
+    attempt = failed_attempts(message) + 1
+
+    if attempt > settings.max_retry_attempts:
+        dead_letter(producer, message, error, attempt)
+        return TOPIC_DLQ
+
+    delay = settings.retry_delays[attempt - 1]
+    key = message.key().decode("utf-8") if message.key() else ""
+
+    failed = FailedMessage(
+        message=original_payload(message),
+        retry=RetryInfo(
+            attempt=attempt,
+            target_topic=message.topic(),
+            last_error=error,
+            not_before=datetime.now(timezone.utc) + timedelta(seconds=delay),
+        ),
+    )
+
+    send(producer, TOPIC_RETRY, key, failed)
+    return TOPIC_RETRY

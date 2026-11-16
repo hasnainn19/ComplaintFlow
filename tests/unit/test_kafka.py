@@ -2,13 +2,22 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from pydantic import ValidationError
 
-from pipeline.kafka import ALL_TOPICS, KafkaDeliveryError, decode, send
-from pipeline.schemas import ComplaintMessage
+from pipeline.config import Settings
+from pipeline.kafka import (
+    ALL_TOPICS,
+    ATTEMPT_HEADER,
+    KafkaDeliveryError,
+    decode,
+    failed_attempts,
+    retry_later,
+    send,
+)
+from pipeline.schemas import ComplaintMessage, FailedMessage
 
 COMPLAINT = ComplaintMessage(
     complaint_id="8123456",
@@ -26,8 +35,9 @@ class FakeProducer:
         self.delivery_error = delivery_error
         self.unflushed = unflushed
 
-    def produce(self, topic, key, value, on_delivery):
+    def produce(self, topic, key, value, on_delivery, headers=None):
         self.sent.append((topic, key, value))
+        self.headers = headers
         on_delivery(self.delivery_error, None)
 
     def flush(self, timeout):
@@ -35,11 +45,21 @@ class FakeProducer:
 
 
 class FakeMessage:
-    def __init__(self, value: bytes):
+    def __init__(self, value: bytes, headers=None):
         self._value = value
+        self._headers = headers
 
     def value(self) -> bytes:
         return self._value
+
+    def key(self) -> bytes:
+        return b"8123456"
+
+    def topic(self) -> str:
+        return "complaints.raw"
+
+    def headers(self):
+        return self._headers
 
 
 def test_send_encodes_key_and_json_value():
@@ -80,3 +100,51 @@ def test_decode_rejects_an_invalid_message():
 
 def test_there_are_six_distinct_topics():
     assert len(set(ALL_TOPICS)) == 6
+
+
+def test_send_passes_headers_when_given():
+    producer = FakeProducer()
+
+    send(producer, "complaints.raw", "1", COMPLAINT, headers={ATTEMPT_HEADER: "2"})
+
+    assert producer.headers == {ATTEMPT_HEADER: "2"}
+
+
+def test_failed_attempts_reads_the_header():
+    assert failed_attempts(FakeMessage(b"{}")) == 0
+    assert failed_attempts(FakeMessage(b"{}", headers=[(ATTEMPT_HEADER, b"2")])) == 2
+
+
+RETRY_SETTINGS = Settings(max_retry_attempts=3, retry_delays_seconds="5,30,120")
+
+
+@pytest.mark.parametrize(("previous_failures", "attempt", "delay"), [(0, 1, 5), (1, 2, 30), (2, 3, 120)])
+def test_retry_later_waits_longer_each_attempt(previous_failures, attempt, delay):
+    producer = FakeProducer()
+    headers = [(ATTEMPT_HEADER, str(previous_failures).encode())] if previous_failures else None
+    message = FakeMessage(COMPLAINT.model_dump_json().encode(), headers)
+
+    before = datetime.now(timezone.utc)
+    topic = retry_later(producer, message, "OperationalError: database down", RETRY_SETTINGS)
+
+    assert topic == "complaints.retry"
+    [(sent_topic, key, value)] = producer.sent
+    assert (sent_topic, key) == ("complaints.retry", b"8123456")
+
+    failed = FailedMessage.model_validate_json(value)
+    assert failed.retry.attempt == attempt
+    assert failed.retry.target_topic == "complaints.raw"
+    assert failed.retry.not_before >= before + timedelta(seconds=delay)
+    assert ComplaintMessage.model_validate(failed.message) == COMPLAINT
+
+
+def test_retry_later_dead_letters_after_the_last_attempt():
+    producer = FakeProducer()
+    message = FakeMessage(COMPLAINT.model_dump_json().encode(), [(ATTEMPT_HEADER, b"3")])
+
+    topic = retry_later(producer, message, "OperationalError: database down", RETRY_SETTINGS)
+
+    assert topic == "complaints.dlq"
+    failed = FailedMessage.model_validate_json(producer.sent[0][2])
+    assert failed.retry.attempt == 4
+    assert failed.retry.last_error == "OperationalError: database down"

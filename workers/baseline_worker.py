@@ -30,6 +30,7 @@ from pipeline.kafka import (
     decode,
     make_consumer,
     make_producer,
+    retry_later,
     send,
 )
 from pipeline.routing import route
@@ -82,10 +83,39 @@ def handle(
     log.info("%s -> %s / %s", complaint.complaint_id, saved.product, saved.issue)
 
 
-def rewind(consumer: Consumer, message: Message) -> None:
-    """Make the consumer read this message again on its next poll."""
+def schedule_retry(
+    consumer: Consumer, producer: Producer, message: Message, error: Exception, settings: Settings
+) -> bool:
+    """Hand a failed message to the retry topic so the worker can move on to the next one.
 
-    consumer.seek(TopicPartition(message.topic(), message.partition(), message.offset()))
+    Returns False if even that failed (usually Kafka itself is down). The message
+    is then read again after a pause, and must not be committed.
+    """
+
+    try:
+        topic = retry_later(producer, message, f"{type(error).__name__}: {error}", settings)
+    except Exception:
+        log.exception("Could not schedule a retry, trying the message again shortly")
+
+        # Moving back is needed because poll() has already moved past this message;
+        # without it the next commit would mark this message as done too
+        consumer.seek(TopicPartition(message.topic(), message.partition(), message.offset()))
+        time.sleep(5)
+        return False
+
+    log.warning("Sent offset %s to %s", message.offset(), topic)
+    return True
+
+
+def reconnect(conn: psycopg.Connection, settings: Settings) -> psycopg.Connection:
+    """Replace a dropped database connection; a broken psycopg connection never recovers on its own."""
+
+    try:
+        return connect(settings)
+    except psycopg.OperationalError:
+        # Still down; keep the dead connection so the next message fails and is retried
+        log.warning("Database still unavailable")
+        return conn
 
 
 def run(settings: Settings | None = None) -> None:
@@ -109,16 +139,16 @@ def run(settings: Settings | None = None) -> None:
 
             try:
                 handle(message, classifier, conn, producer, settings.baseline_confidence_threshold)
-            except Exception:
-                # Leave the offset uncommitted and try the same message again shortly
-                log.exception("Failed at offset %s, retrying", message.offset())
-                rewind(consumer, message)
-                time.sleep(5)
+            except Exception as error:
+                log.exception("Failed at offset %s", message.offset())
+
+                if not schedule_retry(consumer, producer, message, error, settings):
+                    continue
 
                 if conn.broken or conn.closed:
-                    conn = connect(settings)
-                continue
+                    conn = reconnect(conn, settings)
 
+            # Committed after success or after a retry was scheduled: either way it is taken care of
             commit(consumer, message)
 
     except KeyboardInterrupt:
