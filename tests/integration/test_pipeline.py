@@ -142,3 +142,43 @@ def test_unsure_complaint_goes_to_the_llm_topic(settings, conn, classifier):
     sent_on = decode(forwarded, NeedsLLMMessage)
     assert sent_on.narrative == complaint.narrative
     assert sent_on.baseline.product == "Credit card"
+
+
+def test_crash_before_commit_redelivers_the_message_and_saves_once(settings, conn, classifier):
+    producer = make_producer(settings)
+    complaint = new_complaint()
+    send(producer, TOPIC_RAW, complaint.complaint_id, complaint)
+
+    # All three consumers share one group, like copies of the same worker
+    group = f"test-{uuid4().hex}"
+
+    # The first worker does all the work but stops before committing the offset.
+    # Closing without a commit stands in for a crash; after a real crash Kafka
+    # would wait for the session timeout before handing the partition on
+    first = make_consumer(group, [TOPIC_RAW], settings)
+    message = poll_for(first, complaint.complaint_id)
+    assert message is not None, "complaint never arrived on complaints.raw"
+
+    baseline_worker.handle(message, classifier, conn, producer, threshold=ALWAYS_TRUST)
+    first.close()
+
+    # The replacement worker is given the same message again, and processes it again
+    second = make_consumer(group, [TOPIC_RAW], settings)
+    redelivered = poll_for(second, complaint.complaint_id)
+    assert redelivered is not None, "message was not redelivered after the crash"
+    assert redelivered.offset() == message.offset()
+
+    baseline_worker.handle(redelivered, classifier, conn, producer, threshold=ALWAYS_TRUST)
+    commit(second, redelivered)
+    second.close()
+
+    # Processed twice, saved once
+    rows = conn.execute(
+        "SELECT count(*) AS n FROM results WHERE complaint_id = %s", (complaint.complaint_id,)
+    ).fetchone()
+    assert rows["n"] == 1
+
+    # Now that the offset is committed, the group does not see the message again
+    third = make_consumer(group, [TOPIC_RAW], settings)
+    assert poll_for(third, complaint.complaint_id, timeout=10) is None
+    third.close()
