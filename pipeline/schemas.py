@@ -50,13 +50,8 @@ class BaselineGuess(BaseModel):
     model_version: str
 
 
-class LLMClassification(BaseModel):
-    """The answer the LLM must return for one complaint.
-
-    Product and issue must come from the baseline's allowed lists, passed in as
-    validation context:
-    LLMClassification.model_validate_json(text, context={"allowed_issues": {...}})
-    """
+class LLMOutput(BaseModel):
+    """The fields of an LLM answer, as stored and passed between services."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -66,6 +61,13 @@ class LLMClassification(BaseModel):
     urgency_reason: str = Field(max_length=200)
     summary: str = Field(max_length=300)
     confidence: float = Field(ge=0.0, le=1.0)
+
+
+class LLMClassification(LLMOutput):
+    """An LLM answer checked against the baseline's allowed lists, passed in as validation context.
+
+    LLMClassification.model_validate_json(text, context={"allowed_issues": {...}})
+    """
 
     @model_validator(mode="after")
     def check_allowed(self, info: ValidationInfo) -> LLMClassification:
@@ -88,6 +90,14 @@ class NeedsLLMMessage(ComplaintMessage):
     """A complaint the baseline was unsure about, as sent to complaints.needs_llm."""
 
     baseline: BaselineGuess
+
+
+class ReviewMessage(NeedsLLMMessage):
+    """A complaint waiting for a person, as sent to complaints.review."""
+
+    # None when the LLM gave no valid answer or could not be called
+    llm: LLMOutput | None
+    review_reason: ReviewReason
 
 
 class ResultRecord(BaseModel):
