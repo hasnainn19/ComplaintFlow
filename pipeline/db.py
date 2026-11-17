@@ -84,3 +84,41 @@ def get_result(conn: psycopg.Connection, complaint_id: str) -> ResultRecord | No
     row = conn.execute("SELECT * FROM results WHERE complaint_id = %s", (complaint_id,)).fetchone()
 
     return ResultRecord.model_validate(row) if row else None
+
+
+def vector_literal(values: list[float]) -> str:
+    """A vector in pgvector's text form, e.g. [0.1,0.2], for use with a ::vector cast."""
+
+    return "[" + ",".join(str(value) for value in values) + "]"
+
+
+def training_example_ids(conn: psycopg.Connection) -> set[str]:
+    rows = conn.execute("SELECT complaint_id FROM training_examples").fetchall()
+
+    return {row["complaint_id"] for row in rows}
+
+
+def insert_training_examples(conn: psycopg.Connection, examples: list[dict[str, Any]]) -> None:
+    """Save labelled examples with their embeddings, skipping any already saved.
+
+    Each example has complaint_id, product, issue, narrative and embedding (a list of floats).
+    """
+
+    with conn.cursor() as cursor:
+        cursor.executemany(
+            """
+            INSERT INTO training_examples (complaint_id, product, issue, narrative, embedding)
+            VALUES (%s, %s, %s, %s, %s::vector)
+            ON CONFLICT (complaint_id) DO NOTHING
+            """,
+            [
+                (
+                    example["complaint_id"],
+                    example["product"],
+                    example["issue"],
+                    example["narrative"],
+                    vector_literal(example["embedding"]),
+                )
+                for example in examples
+            ],
+        )
