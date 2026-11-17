@@ -1,8 +1,8 @@
-"""Unit tests for pipeline/llm_limits.py, with a dictionary in place of Redis."""
+"""Unit tests for pipeline/redis_cache.py, with a dictionary in place of Redis."""
 
 from __future__ import annotations
 
-from pipeline.llm_limits import CACHE_SECONDS, COUNTER_SECONDS, LLMLimits, cache_key
+from pipeline.redis_cache import CACHE_SECONDS, COUNTER_SECONDS, AnswerCache, DailyCallCounter, cache_key
 from pipeline.schemas import LLMClassification
 
 ALLOWED_ISSUES = {"Credit card": ["Fees or interest"]}
@@ -43,12 +43,6 @@ def make_answer(**overrides) -> LLMClassification:
     return LLMClassification.model_validate(fields, context={"allowed_issues": ALLOWED_ISSUES})
 
 
-def make_limits(today: str = "2026-11-17") -> tuple[LLMLimits, FakeRedis]:
-    fake = FakeRedis()
-
-    return LLMLimits(fake, today=lambda: today), fake
-
-
 def test_cache_key_ignores_case_and_surrounding_spaces():
     assert cache_key("gpt-6-luna", "  My Card was CHARGED twice ") == cache_key("gpt-6-luna", "my card was charged twice")
 
@@ -58,40 +52,40 @@ def test_cache_key_differs_by_model():
 
 
 def test_saved_answer_is_found_again_for_30_days():
-    limits, fake = make_limits()
+    fake = FakeRedis()
+    cache = AnswerCache(fake)
 
-    limits.save_answer("gpt-6-luna", "My card was charged twice.", make_answer())
+    cache.save("gpt-6-luna", "My card was charged twice.", make_answer())
 
-    assert limits.cached_answer("gpt-6-luna", "my card was charged twice.", ALLOWED_ISSUES) == make_answer()
+    assert cache.get("gpt-6-luna", "my card was charged twice.", ALLOWED_ISSUES) == make_answer()
     assert list(fake.expiry.values()) == [CACHE_SECONDS]
 
 
 def test_missing_answer_is_none():
-    limits, _ = make_limits()
-
-    assert limits.cached_answer("gpt-6-luna", "never seen", ALLOWED_ISSUES) is None
+    assert AnswerCache(FakeRedis()).get("gpt-6-luna", "never seen", ALLOWED_ISSUES) is None
 
 
 def test_cached_answer_no_longer_allowed_counts_as_missing():
-    limits, _ = make_limits()
-    limits.save_answer("gpt-6-luna", "text", make_answer())
+    cache = AnswerCache(FakeRedis())
+    cache.save("gpt-6-luna", "text", make_answer())
 
-    assert limits.cached_answer("gpt-6-luna", "text", {"Mortgage": ["Payoff"]}) is None
+    assert cache.get("gpt-6-luna", "text", {"Mortgage": ["Payoff"]}) is None
 
 
 def test_calls_are_counted_per_day_and_expire():
-    limits, fake = make_limits("2026-11-17")
+    fake = FakeRedis()
+    counter = DailyCallCounter(fake, today=lambda: "2026-11-17")
 
-    assert limits.calls_today() == 0
-    limits.count_call()
-    limits.count_call()
+    assert counter.count() == 0
+    counter.add_call()
+    counter.add_call()
 
-    assert limits.calls_today() == 2
+    assert counter.count() == 2
     assert fake.expiry["llm_calls:2026-11-17"] == COUNTER_SECONDS
 
 
 def test_a_new_day_starts_from_zero():
     fake = FakeRedis()
-    LLMLimits(fake, today=lambda: "2026-11-17").count_call()
+    DailyCallCounter(fake, today=lambda: "2026-11-17").add_call()
 
-    assert LLMLimits(fake, today=lambda: "2026-11-18").calls_today() == 0
+    assert DailyCallCounter(fake, today=lambda: "2026-11-18").count() == 0

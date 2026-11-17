@@ -1,4 +1,4 @@
-"""Redis-backed answer cache and daily LLM call counter."""
+"""The LLM answer cache and the daily LLM call counter, both kept in Redis."""
 
 from __future__ import annotations
 
@@ -35,16 +35,13 @@ def today_utc() -> str:
     return datetime.now(timezone.utc).date().isoformat()
 
 
-class LLMLimits:
-    """Remembers validated LLM answers and counts LLM calls per day (UTC)."""
+class AnswerCache:
+    """Validated LLM answers, so the same complaint text is never paid for twice."""
 
-    def __init__(self, client: redis.Redis, today: Callable[[], str] = today_utc):
+    def __init__(self, client: redis.Redis):
         self.client = client
-        self.today = today
 
-    def cached_answer(
-        self, model: str, narrative: str, allowed_issues: dict[str, list[str]]
-    ) -> LLMClassification | None:
+    def get(self, model: str, narrative: str, allowed_issues: dict[str, list[str]]) -> LLMClassification | None:
         """A previously saved answer, or None. An answer no longer valid for the allowed lists counts as missing."""
 
         text = self.client.get(cache_key(model, narrative))
@@ -56,17 +53,25 @@ class LLMLimits:
         except ValidationError:
             return None
 
-    def save_answer(self, model: str, narrative: str, answer: LLMClassification) -> None:
+    def save(self, model: str, narrative: str, answer: LLMClassification) -> None:
         self.client.set(cache_key(model, narrative), answer.model_dump_json(), ex=CACHE_SECONDS)
 
-    def calls_today(self) -> int:
-        return int(self.client.get(self.counter_key()) or 0)
 
-    def count_call(self) -> None:
-        key = self.counter_key()
+class DailyCallCounter:
+    """Counts LLM calls per day (UTC), for the daily cap."""
+
+    def __init__(self, client: redis.Redis, today: Callable[[], str] = today_utc):
+        self.client = client
+        self.today = today
+
+    def count(self) -> int:
+        return int(self.client.get(self.key()) or 0)
+
+    def add_call(self) -> None:
+        key = self.key()
 
         self.client.incr(key)
         self.client.expire(key, COUNTER_SECONDS)
 
-    def counter_key(self) -> str:
+    def key(self) -> str:
         return f"llm_calls:{self.today()}"
