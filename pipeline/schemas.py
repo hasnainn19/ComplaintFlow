@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validat
 SCHEMA_VERSION = 1
 
 Urgency = Literal["low", "medium", "high"]
-DecidedBy = Literal["baseline", "llm", "human", "fallback"]
+DecidedBy = Literal["baseline", "llm", "human", "baseline_fallback"]
 ResultStatus = Literal["done", "needs_review"]
 ReviewReason = Literal["low_llm_confidence", "disagreement", "invalid_output", "llm_unavailable"]
 

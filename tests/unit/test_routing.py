@@ -9,7 +9,7 @@ import pytest
 from pipeline.classifiers.llm import LLMAnswer
 from pipeline.routing import (
     baseline_is_confident,
-    fallback_result,
+    fallback_to_baseline,
     llm_result,
     review_message,
     review_reason_for,
@@ -145,9 +145,9 @@ def test_unsure_llm_answer_goes_to_review():
 
 
 def test_unavailable_llm_falls_back_to_the_baseline_answer():
-    result = fallback_result(needs_llm(make_guess(0.70, 0.5)), "llm_unavailable")
+    result = fallback_to_baseline(needs_llm(make_guess(0.70, 0.5)), "llm_unavailable")
 
-    assert (result.decided_by, result.status, result.review_reason) == ("fallback", "needs_review", "llm_unavailable")
+    assert (result.decided_by, result.status, result.review_reason) == ("baseline_fallback", "needs_review", "llm_unavailable")
     assert (result.product, result.issue) == ("Credit card", "Fees or interest")
     assert result.baseline_product_conf == 0.70
     assert result.urgency_reason == 'Keyword rule: mentions "late fee"'
@@ -156,9 +156,9 @@ def test_unavailable_llm_falls_back_to_the_baseline_answer():
 
 
 def test_invalid_output_fallback_keeps_what_the_calls_cost():
-    result = fallback_result(needs_llm(make_guess(0.70, 0.5)), "invalid_output", make_answer(None))
+    result = fallback_to_baseline(needs_llm(make_guess(0.70, 0.5)), "invalid_output", make_answer(None))
 
-    assert (result.decided_by, result.review_reason) == ("fallback", "invalid_output")
+    assert (result.decided_by, result.review_reason) == ("baseline_fallback", "invalid_output")
     assert (result.llm_model, result.output_tokens, result.cost_usd) == ("gpt-6-luna", 100, 0.00015)
 
 

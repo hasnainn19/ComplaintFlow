@@ -84,7 +84,7 @@ def llm_result(message: NeedsLLMMessage, answer: LLMAnswer, threshold: float) ->
     )
 
 
-def fallback_result(
+def fallback_to_baseline(
     message: NeedsLLMMessage,
     reason: Literal["invalid_output", "llm_unavailable"],
     answer: LLMAnswer | None = None,
@@ -99,7 +99,7 @@ def fallback_result(
         product=message.baseline.product,
         issue=message.baseline.issue,
         **keyword_urgency_fields(message.narrative),
-        decided_by="fallback",
+        decided_by="baseline_fallback",
         status="needs_review",
         review_reason=reason,
         **baseline_fields(message.baseline),

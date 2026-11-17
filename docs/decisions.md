@@ -2,6 +2,10 @@
 
 Every change to a "starting value" from the spec's Decisions table, and every answered open question, gets a dated entry here: what changed and why. Newest first.
 
+## 2026-11-17
+
+- **`decided_by = 'fallback'` renamed to `'baseline_fallback'`** (migration `003_baseline_fallback_rename.sql`). The value now says whose answer was saved, matching the routing function `fallback_to_baseline` and the worker's `baseline_fallback` log outcome. Done before any deployment, while no fallback rows existed.
+
 ## 2026-11-16
 
 - **LLM changed from GPT-5 nano to GPT-6 Luna** (starting value; supersedes the GPT-5 nano entry below). OpenAI has marked GPT-5 nano deprecated, with no shutdown date yet. GPT-6 Luna is OpenAI's current low-cost model, aimed at high-volume work such as classification, at $0.10 per million input tokens and $0.50 per million output. A typical call costs about $0.0002, against about $0.00014 for nano: roughly $0.10 a day at the 500-call cap. It runs with the lowest reasoning effort it supports (`none`).
