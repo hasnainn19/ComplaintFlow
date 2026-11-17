@@ -93,6 +93,10 @@ def test_missing_api_key_is_unavailable():
         api_error(openai.AuthenticationError, 401),
         api_error(openai.PermissionDeniedError, 403),
         api_error(openai.RateLimitError, 429, code="insufficient_quota"),
+        # OpenAI does not document the status sent with this code, so it is tested
+        # with a rate limit status and with 402 Payment Required
+        api_error(openai.RateLimitError, 429, code="credit_balance_exhausted"),
+        api_error(openai.APIStatusError, 402, code="credit_balance_exhausted"),
     ],
 )
 def test_errors_retrying_cannot_fix_are_unavailable(error):

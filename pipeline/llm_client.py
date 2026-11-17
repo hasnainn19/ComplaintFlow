@@ -10,6 +10,11 @@ from typing import Any
 import openai
 
 
+# Error codes OpenAI uses for an account with no credit left; either can arrive,
+# with a rate limit status or another error status
+OUT_OF_CREDIT_CODES = {"insufficient_quota", "credit_balance_exhausted"}
+
+
 class LLMUnavailable(Exception):
     """The LLM cannot be used, and retrying will not help (no credit, bad or missing key)."""
 
@@ -40,9 +45,8 @@ def unavailable_on_permanent_errors() -> Iterator[None]:
         yield
     except (openai.AuthenticationError, openai.PermissionDeniedError) as error:
         raise LLMUnavailable(f"OpenAI API key rejected: {error}") from error
-    except openai.RateLimitError as error:
-        # OpenAI reports running out of credit as a rate limit error
-        if error.code == "insufficient_quota":
+    except openai.APIStatusError as error:
+        if error.code in OUT_OF_CREDIT_CODES:
             raise LLMUnavailable(f"OpenAI account is out of credit: {error}") from error
         raise
 
