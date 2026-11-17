@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from typing import Literal
 
 import psycopg
-from confluent_kafka import Consumer, Message, Producer
+from confluent_kafka import Message, Producer
 from pydantic import ValidationError
 
 from pipeline.classifiers.baseline import BaselineClassifier
@@ -34,14 +34,13 @@ from pipeline.kafka import (
     make_consumer,
     make_producer,
     message_key,
-    retry_later,
-    rewind,
     send,
 )
 from pipeline.logs import log_processed, setup_logging
 from pipeline.routing import route
 from pipeline.schemas import ClassifiedEvent, ComplaintMessage, NeedsLLMMessage
 from pipeline.shutdown import StopRequest
+from workers.common import reconnect, schedule_retry
 
 GROUP_ID = "baseline-worker"
 
@@ -92,38 +91,6 @@ def handle(
     send(producer, TOPIC_CLASSIFIED, complaint.complaint_id, event)
 
     return "baseline"
-
-
-def schedule_retry(
-    consumer: Consumer, producer: Producer, message: Message, error: Exception, settings: Settings
-) -> str | None:
-    """Hand a failed message to the retry topic so the worker can move on to the next one.
-
-    Returns the topic it went to: the retry topic, or the dead-letter topic after
-    the last attempt. Returns None if even that failed (usually Kafka itself is
-    down); the message is then read again after a pause, and must not be committed.
-    """
-
-    try:
-        topic = retry_later(producer, message, f"{type(error).__name__}: {error}", settings)
-    except Exception:
-        log.exception("Could not schedule a retry, trying the message again shortly")
-        rewind(consumer, message)
-        time.sleep(5)
-        return None
-
-    return topic
-
-
-def reconnect(conn: psycopg.Connection, settings: Settings) -> psycopg.Connection:
-    """Replace a dropped database connection; a broken psycopg connection never recovers on its own."""
-
-    try:
-        return connect(settings)
-    except psycopg.OperationalError:
-        # Still down; keep the dead connection so the next message fails and is retried
-        log.warning("Database still unavailable")
-        return conn
 
 
 def run(settings: Settings | None = None) -> None:

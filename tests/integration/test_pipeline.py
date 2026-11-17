@@ -37,7 +37,7 @@ from pipeline.schemas import (
     NeedsLLMMessage,
 )
 from scripts import train_baseline as tb
-from workers import baseline_worker, retry_worker
+from workers import baseline_worker, common, retry_worker
 
 pytestmark = pytest.mark.integration
 
@@ -268,7 +268,7 @@ def test_message_that_always_fails_is_dead_lettered_after_the_last_retry(setting
             baseline_worker.handle(
                 message, classifier, broken_conn, producer, threshold=ALWAYS_TRUST
             )
-        assert baseline_worker.schedule_retry(baseline, producer, message, failure.value, settings)
+        assert common.schedule_retry(baseline, producer, message, failure.value, settings)
         commit(baseline, message)
 
         if attempt == last_attempt:
