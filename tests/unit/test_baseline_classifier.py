@@ -7,6 +7,7 @@ from datetime import date, timedelta
 import pandas as pd
 import pytest
 
+from pipeline.classifiers.base import Classifier
 from pipeline.classifiers.baseline import BaselineClassifier
 from pipeline.schemas import BaselineGuess
 from scripts import train_baseline as tb
@@ -80,3 +81,21 @@ def test_is_known_pair(classifier):
     assert classifier.is_known_pair(guess("Credit card", "Fees"))
     assert not classifier.is_known_pair(guess("Credit card", "Payoff"))
     assert not classifier.is_known_pair(guess("Student loan", "Fees"))
+
+
+def test_baseline_is_a_classifier(classifier):
+    assert isinstance(classifier, Classifier)
+
+
+def test_classify_matches_predict_with_the_lower_confidence(classifier):
+    narrative = "annual fee charged twice on my card"
+    guess = classifier.predict(narrative)
+
+    prediction = classifier.classify(narrative)
+
+    assert prediction.product == guess.product
+    assert prediction.issue == guess.issue
+    assert prediction.confidence == min(guess.product_confidence, guess.issue_confidence)
+    assert prediction.model == "baseline-v1"
+    assert prediction.urgency is None
+    assert prediction.cost_usd == 0.0

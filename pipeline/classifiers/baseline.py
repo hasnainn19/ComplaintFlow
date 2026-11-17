@@ -8,6 +8,7 @@ from pathlib import Path
 import joblib
 from sklearn.pipeline import Pipeline
 
+from pipeline.classifiers.base import Prediction
 from pipeline.schemas import BaselineGuess
 
 
@@ -36,6 +37,22 @@ class BaselineClassifier:
             product_model=joblib.load(model_dir / "product.joblib"),
             issue_model=joblib.load(model_dir / "issue.joblib"),
             metadata=json.loads((model_dir / "metadata.json").read_text()),
+        )
+
+    def classify(self, narrative: str) -> Prediction:
+        """The baseline's answer in the shape shared by all classifiers.
+
+        Its confidence is the lower of the product and issue confidence, since both
+        must be right. The baseline gives no urgency and costs nothing to run.
+        """
+
+        guess = self.predict(narrative)
+
+        return Prediction(
+            product=guess.product,
+            issue=guess.issue,
+            confidence=min(guess.product_confidence, guess.issue_confidence),
+            model=guess.model_version,
         )
 
     def predict(self, narrative: str) -> BaselineGuess:
