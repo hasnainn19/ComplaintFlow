@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
 
@@ -10,6 +12,39 @@ import openai
 
 class LLMUnavailable(Exception):
     """The LLM cannot be used, and retrying will not help (no credit, bad or missing key)."""
+
+
+def make_openai_client(api_key: str | None, timeout: float = 30.0) -> openai.OpenAI | None:
+    """An OpenAI client, or None when no key is set.
+
+    A missing key is reported on the first call rather than here, so a worker can
+    still start and save fallbacks. max_retries=0 because retries go through the
+    retry topic, with its delays.
+    """
+
+    if not api_key:
+        return None
+
+    return openai.OpenAI(api_key=api_key, timeout=timeout, max_retries=0)
+
+
+@contextmanager
+def unavailable_on_permanent_errors() -> Iterator[None]:
+    """Turn OpenAI errors that retrying cannot fix into LLMUnavailable.
+
+    Temporary errors (timeout, network, rate limit, server error) pass through
+    unchanged so the caller can retry later.
+    """
+
+    try:
+        yield
+    except (openai.AuthenticationError, openai.PermissionDeniedError) as error:
+        raise LLMUnavailable(f"OpenAI API key rejected: {error}") from error
+    except openai.RateLimitError as error:
+        # OpenAI reports running out of credit as a rate limit error
+        if error.code == "insufficient_quota":
+            raise LLMUnavailable(f"OpenAI account is out of credit: {error}") from error
+        raise
 
 
 @dataclass
@@ -29,19 +64,13 @@ class OpenAIClient:
 
     def __init__(self, api_key: str | None, model: str, timeout: float = 30.0, client: Any = None):
         self.model = model
-
-        # A missing key is reported on the first call rather than here, so a worker
-        # can still start and save fallbacks. max_retries=0 because retries go
-        # through the retry topic, with its delays.
-        self.client = client or (
-            openai.OpenAI(api_key=api_key, timeout=timeout, max_retries=0) if api_key else None
-        )
+        self.client = client or make_openai_client(api_key, timeout)
 
     def complete(self, system: str, user: str, schema_name: str, schema: dict) -> LLMReply:
         if self.client is None:
             raise LLMUnavailable("No LLM API key is set")
 
-        try:
+        with unavailable_on_permanent_errors():
             response = self.client.responses.create(
                 model=self.model,
                 input=[
@@ -58,13 +87,6 @@ class OpenAIClient:
                     }
                 },
             )
-        except (openai.AuthenticationError, openai.PermissionDeniedError) as error:
-            raise LLMUnavailable(f"LLM API key rejected: {error}") from error
-        except openai.RateLimitError as error:
-            # Running out of credit comes back as a rate limit error too
-            if error.code == "insufficient_quota":
-                raise LLMUnavailable(f"LLM account is out of credit: {error}") from error
-            raise
 
         return LLMReply(
             text=response.output_text,
