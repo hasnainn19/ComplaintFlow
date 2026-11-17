@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import httpx2
+import openai
 import pandas as pd
+import pytest
 
+from pipeline.embeddings import Embeddings
 from scripts import load_training_examples as lte
 
 
@@ -56,3 +60,63 @@ def test_asking_for_more_than_there_is_returns_everything():
     df = make_frame({"Common": 30, "Less common": 20})
 
     assert len(lte.stratified_sample(df, size=1000)) == 50
+
+
+OPENAI_REQUEST = httpx2.Request("POST", "https://api.openai.com/v1/embeddings")
+
+
+def status_error(cls, status: int) -> openai.APIStatusError:
+    return cls("error from the API", response=httpx2.Response(status, request=OPENAI_REQUEST), body=None)
+
+
+class FailingEmbedder:
+    """Raises the given error the given number of times, then embeds."""
+
+    def __init__(self, error: Exception, failures: int):
+        self.error = error
+        self.failures = failures
+        self.calls = 0
+
+    def embed(self, texts):
+        self.calls += 1
+        if self.calls <= self.failures:
+            raise self.error
+
+        return Embeddings(vectors=[[0.1] for _ in texts], tokens=10)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        status_error(openai.RateLimitError, 429),
+        openai.APITimeoutError(request=OPENAI_REQUEST),
+        openai.APIConnectionError(request=OPENAI_REQUEST),
+        status_error(openai.InternalServerError, 500),
+    ],
+)
+def test_temporary_errors_wait_and_try_again(error):
+    embedder = FailingEmbedder(error, failures=2)
+    waits = []
+
+    result = lte.embed_with_waits(embedder, ["a", "b"], sleep=waits.append)
+
+    assert len(result.vectors) == 2
+    assert embedder.calls == 3
+    assert waits == [lte.WAIT_SECONDS] * 2
+
+
+def test_error_that_never_clears_is_raised():
+    embedder = FailingEmbedder(status_error(openai.RateLimitError, 429), failures=lte.MAX_WAITS + 1)
+
+    with pytest.raises(openai.RateLimitError):
+        lte.embed_with_waits(embedder, ["a"], sleep=lambda seconds: None)
+
+
+def test_malformed_request_is_raised_without_waiting():
+    embedder = FailingEmbedder(status_error(openai.BadRequestError, 400), failures=1)
+    waits = []
+
+    with pytest.raises(openai.BadRequestError):
+        lte.embed_with_waits(embedder, ["a"], sleep=waits.append)
+
+    assert waits == []

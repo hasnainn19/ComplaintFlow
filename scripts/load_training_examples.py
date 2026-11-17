@@ -13,15 +13,17 @@ from __future__ import annotations
 
 import argparse
 import time
+from collections.abc import Callable
 from pathlib import Path
 
+import openai
 import pandas as pd
 import psycopg
 
 from pipeline.config import get_settings
 from pipeline.cost import embedding_cost
 from pipeline.db import connect, insert_training_examples, training_example_ids
-from pipeline.embeddings import Embedder
+from pipeline.embeddings import Embedder, Embeddings
 
 DEFAULT_FILE = Path("data/processed/train.parquet")
 DEFAULT_SAMPLE_SIZE = 20000
@@ -32,6 +34,14 @@ MIN_PER_ISSUE = 50
 
 # Complaints embedded and saved together; progress is kept after each chunk
 CHUNK_SIZE = 1000
+
+# A chunk that hits a temporary error waits and tries again, up to MAX_WAITS times
+WAIT_SECONDS = 20
+MAX_WAITS = 10
+
+# Errors that usually clear on a later try: rate limit, timeout or network
+# failure (APIConnectionError covers both), and OpenAI server errors
+TEMPORARY_ERRORS = (openai.RateLimitError, openai.APIConnectionError, openai.InternalServerError)
 
 
 def stratified_sample(df: pd.DataFrame, size: int, seed: int = SEED) -> pd.DataFrame:
@@ -54,19 +64,41 @@ def stratified_sample(df: pd.DataFrame, size: int, seed: int = SEED) -> pd.DataF
     return pd.concat(parts).sort_values("complaint_id").reset_index(drop=True)
 
 
+def embed_with_waits(
+    embedder: Embedder, texts: list[str], sleep: Callable[[float], None] = time.sleep
+) -> Embeddings:
+    """Embed the texts, waiting and trying again after a temporary OpenAI error."""
+
+    for _ in range(MAX_WAITS):
+        try:
+            return embedder.embed(texts)
+        except TEMPORARY_ERRORS as error:
+            print(f"  {type(error).__name__}, waiting {WAIT_SECONDS}s")
+            sleep(WAIT_SECONDS)
+
+    # Last try: if the error has not cleared, it is raised
+    return embedder.embed(texts)
+
+
 def load(
     df: pd.DataFrame, conn: psycopg.Connection, embedder: Embedder, chunk_size: int = CHUNK_SIZE
 ) -> tuple[int, int]:
     """Embed and save the rows not already saved. Returns (saved, tokens used)."""
 
+    # Complaints saved by an earlier run are not embedded again, so an interrupted
+    # run carries on where it stopped
     already_saved = training_example_ids(conn)
     rows = [row for row in df.to_dict("records") if str(row["complaint_id"]) not in already_saved]
+
+    skipped = len(df) - len(rows)
+    if skipped:
+        print(f"  skipped {skipped:,} already saved, {len(rows):,} to go")
 
     saved = tokens = 0
 
     for start in range(0, len(rows), chunk_size):
         chunk = rows[start : start + chunk_size]
-        embeddings = embedder.embed([row["narrative"] for row in chunk])
+        embeddings = embed_with_waits(embedder, [row["narrative"] for row in chunk])
 
         insert_training_examples(
             conn,
