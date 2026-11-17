@@ -25,7 +25,7 @@ from pipeline import db
 from pipeline.config import Settings
 from scripts.create_topics import create_topics
 
-MIGRATION = Path(__file__).parents[2] / "migrations" / "001_init.sql"
+MIGRATIONS_DIR = Path(__file__).parents[2] / "migrations"
 
 # A fixed port, different from docker-compose's 9092 so both can run at once
 TEST_KAFKA_PORT = 19092
@@ -33,13 +33,14 @@ TEST_KAFKA_PORT = 19092
 
 @pytest.fixture(scope="session")
 def database_url():
-    """Start a PostgreSQL with the same image as docker-compose.yml and load the schema."""
+    """Start a PostgreSQL with the same image as docker-compose.yml and run every migration in order."""
 
     with PostgresContainer("pgvector/pgvector:0.8.2-pg18", driver=None) as postgres:
         url = postgres.get_connection_url()
 
         with psycopg.connect(url, autocommit=True) as conn:
-            conn.execute(MIGRATION.read_text())
+            for migration in sorted(MIGRATIONS_DIR.glob("*.sql")):
+                conn.execute(migration.read_text())
 
         yield url
 
@@ -51,7 +52,7 @@ def conn(database_url):
     with db.connect(Settings(_env_file=None, database_url=database_url)) as connection:
         yield connection
 
-        connection.execute("TRUNCATE reviews, results, complaints")
+        connection.execute("TRUNCATE reviews, results, complaints, training_examples")
 
 
 @pytest.fixture(scope="session")
