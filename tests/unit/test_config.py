@@ -60,7 +60,7 @@ def test_blank_variables_count_as_not_set(clean_env):
 
     settings = Settings(_env_file=None)
 
-    assert settings.llm_model == "gpt-5-nano"
+    assert settings.llm_model == "gpt-6-luna"
     assert settings.review_demo_password is None
     assert settings.few_shot_k == 5
 
