@@ -9,7 +9,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validator
 
 SCHEMA_VERSION = 1
 
@@ -48,6 +48,40 @@ class BaselineGuess(BaseModel):
     issue: str
     issue_confidence: float = Field(ge=0.0, le=1.0)
     model_version: str
+
+
+class LLMClassification(BaseModel):
+    """The answer the LLM must return for one complaint.
+
+    Product and issue must come from the baseline's allowed lists, passed in as
+    validation context:
+    LLMClassification.model_validate_json(text, context={"allowed_issues": {...}})
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    product: str
+    issue: str
+    urgency: Urgency
+    urgency_reason: str = Field(max_length=200)
+    summary: str = Field(max_length=300)
+    confidence: float = Field(ge=0.0, le=1.0)
+
+    @model_validator(mode="after")
+    def check_allowed(self, info: ValidationInfo) -> LLMClassification:
+        allowed = (info.context or {}).get("allowed_issues")
+
+        # A missing list is a bug in the caller, not a bad answer from the LLM,
+        # so it is not raised as a ValidationError
+        if allowed is None:
+            raise RuntimeError("allowed_issues must be passed as validation context")
+
+        if self.product not in allowed:
+            raise ValueError(f"unknown product: {self.product!r}")
+        if self.issue not in allowed[self.product]:
+            raise ValueError(f"issue {self.issue!r} is not allowed for product {self.product!r}")
+
+        return self
 
 
 class NeedsLLMMessage(ComplaintMessage):
