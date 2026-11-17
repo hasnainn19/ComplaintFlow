@@ -54,14 +54,14 @@ def test_secrets_are_hidden_when_printed(clean_env):
 
 
 def test_blank_variables_count_as_not_set(clean_env):
-    clean_env.setenv("EMBEDDING_DIM", "")
-    clean_env.setenv("LLM_PRICE_INPUT_PER_MTOK", "")
+    clean_env.setenv("LLM_MODEL", "")
+    clean_env.setenv("REVIEW_DEMO_PASSWORD", "")
     clean_env.setenv("FEW_SHOT_K", "")
 
     settings = Settings(_env_file=None)
 
-    assert settings.embedding_dim is None
-    assert settings.llm_price_input_per_mtok is None
+    assert settings.llm_model == "gpt-5-nano"
+    assert settings.review_demo_password is None
     assert settings.few_shot_k == 5
 
 

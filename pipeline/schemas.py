@@ -16,7 +16,7 @@ SCHEMA_VERSION = 1
 Urgency = Literal["low", "medium", "high"]
 DecidedBy = Literal["baseline", "llm", "human", "fallback"]
 ResultStatus = Literal["done", "needs_review"]
-ReviewReason = Literal["low_llm_confidence", "disagreement", "invalid_output"]
+ReviewReason = Literal["low_llm_confidence", "disagreement", "invalid_output", "llm_unavailable"]
 
 
 class Message(BaseModel):

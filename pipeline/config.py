@@ -10,7 +10,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Each field reads the environment variable of the same name in upper case."""
+    """Each field reads the environment variable of the same name in upper case.
+
+    The values written here are defaults, used only when the variable is not set in
+    the environment or .env.
+    """
 
     # A variable set to nothing (LLM_MODEL=) counts as not set, so the default applies
     model_config = SettingsConfigDict(
@@ -27,16 +31,11 @@ class Settings(BaseSettings):
     replay_rate_per_second: float = 5.0
     log_format: Literal["text", "json"] = "text"
 
-    # LLM, embeddings and cache
+    # LLM and cache
     redis_url: str = "redis://localhost:6379/0"
-    llm_provider: str = "anthropic"
-    llm_model: str | None = None
+    llm_model: str = "gpt-5-nano"
     llm_api_key: SecretStr | None = None
-    llm_price_input_per_mtok: float | None = None
-    llm_price_output_per_mtok: float | None = None
     llm_confidence_threshold: float = 0.60
-    embedding_model: str | None = None
-    embedding_dim: int | None = None
     few_shot_k: int = 5
 
     # Demo site and API limits
