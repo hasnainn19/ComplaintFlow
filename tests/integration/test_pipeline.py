@@ -1,7 +1,8 @@
-"""End-to-end tests of the baseline worker against real Kafka and PostgreSQL started in Docker."""
+"""End-to-end tests of the workers against real Kafka and PostgreSQL started in Docker."""
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -17,27 +18,33 @@ from psycopg import sql
 
 from pipeline import db
 from pipeline.classifiers.baseline import BaselineClassifier
+from pipeline.classifiers.llm import LLMClassifier
 from pipeline.config import Settings
+from pipeline.embeddings import EMBEDDING_DIM, Embedder, Embeddings
 from pipeline.kafka import (
     TOPIC_CLASSIFIED,
     TOPIC_DLQ,
     TOPIC_NEEDS_LLM,
     TOPIC_RAW,
     TOPIC_RETRY,
+    TOPIC_REVIEW,
     commit,
     decode,
     make_consumer,
     make_producer,
     send,
 )
+from pipeline.llm_client import LLMReply, OpenAIClient
 from pipeline.schemas import (
+    BaselineGuess,
     ClassifiedEvent,
     ComplaintMessage,
     FailedMessage,
     NeedsLLMMessage,
+    ReviewMessage,
 )
 from scripts import train_baseline as tb
-from workers import baseline_worker, common, retry_worker
+from workers import baseline_worker, common, llm_worker, retry_worker
 
 pytestmark = pytest.mark.integration
 
@@ -328,3 +335,137 @@ def test_worker_killed_mid_replay_loses_nothing_and_saves_nothing_twice(
     assert done == len(ids), f"{len(ids) - done} complaints were lost"
 
     assert count_rows(conn, "complaints", ids) == len(ids)
+
+
+# The LLM worker, with real Kafka and Postgres. OpenAI and Redis are replaced by fakes,
+# so these tests cost nothing and need no API key.
+
+ALLOWED_ISSUES = {product: [issue] for product, issue in PAIRS}
+
+
+class FakeLLMClient:
+    """Answers every prompt with the same JSON, as the OpenAI client would return it."""
+
+    model = "gpt-6-luna"
+
+    def __init__(self, confidence: float):
+        self.text = json.dumps(
+            {
+                "product": "Credit card",
+                "issue": "Fees or interest",
+                "urgency": "medium",
+                "urgency_reason": "A fee was charged twice, but no money is at immediate risk.",
+                "summary": "The customer was charged the annual fee twice.",
+                "confidence": confidence,
+            }
+        )
+
+    def complete(self, system, user, schema_name, schema) -> LLMReply:
+        return LLMReply(text=self.text, input_tokens=2700, output_tokens=110)
+
+
+class FakeEmbedder:
+    def embed(self, texts: list[str]) -> Embeddings:
+        return Embeddings(vectors=[[0.1] * EMBEDDING_DIM for _ in texts], tokens=300)
+
+
+class FakeCache:
+    def get(self, model, narrative, allowed_issues):
+        return None
+
+    def save(self, model, narrative, answer):
+        pass
+
+
+class FakeCounter:
+    def count(self) -> int:
+        return 0
+
+    def add_call(self) -> None:
+        pass
+
+
+def llm_classifier(conn, client, embedder) -> LLMClassifier:
+    # The nearest-example lookup runs against the real training_examples table
+    return LLMClassifier(
+        client, embedder, lambda embedding: db.similar_examples(conn, embedding, 5), ALLOWED_ISSUES
+    )
+
+
+def handle_needs_llm(settings: Settings, conn, classifier: LLMClassifier) -> tuple[str, str]:
+    """Save a complaint, put it on complaints.needs_llm, and run the LLM worker on it.
+
+    Returns the complaint ID and the worker's outcome.
+    """
+
+    complaint = new_complaint()
+    db.insert_complaint(conn, complaint)
+
+    guess = BaselineGuess(
+        product="Credit card",
+        product_confidence=0.70,
+        issue="Fees or interest",
+        issue_confidence=0.40,
+        model_version="baseline-v1",
+    )
+    needs = NeedsLLMMessage(**complaint.model_dump(), baseline=guess)
+
+    producer = make_producer(settings)
+    send(producer, TOPIC_NEEDS_LLM, complaint.complaint_id, needs)
+
+    message = poll_for(new_consumer(settings, TOPIC_NEEDS_LLM), complaint.complaint_id)
+    assert message is not None, "the complaint never arrived on complaints.needs_llm"
+
+    outcome = llm_worker.handle(message, classifier, FakeCache(), FakeCounter(), conn, producer, settings)
+
+    return complaint.complaint_id, outcome
+
+
+def test_llm_answer_is_saved_with_its_cost_and_announced(settings, conn):
+    classifier = llm_classifier(conn, FakeLLMClient(confidence=0.90), FakeEmbedder())
+
+    complaint_id, outcome = handle_needs_llm(settings, conn, classifier)
+
+    assert outcome == "llm"
+    result = db.get_result(conn, complaint_id)
+    assert (result.decided_by, result.status) == ("llm", "done")
+    assert (result.input_tokens, result.output_tokens) == (2700, 110)
+    assert result.cost_usd > 0
+    assert result.latency_ms is not None
+
+    announced = poll_for(new_consumer(settings, TOPIC_CLASSIFIED), complaint_id)
+    assert decode(announced, ClassifiedEvent).result.decided_by == "llm"
+
+
+def test_unsure_llm_answer_is_saved_and_sent_to_review(settings, conn):
+    classifier = llm_classifier(conn, FakeLLMClient(confidence=0.30), FakeEmbedder())
+
+    complaint_id, outcome = handle_needs_llm(settings, conn, classifier)
+
+    assert outcome == "review"
+    assert db.get_result(conn, complaint_id).review_reason == "low_llm_confidence"
+
+    review = poll_for(new_consumer(settings, TOPIC_REVIEW), complaint_id)
+    assert review is not None, "no review message for the unsure answer"
+    assert decode(review, ReviewMessage).llm.confidence == 0.30
+
+
+def test_without_an_api_key_the_baseline_answer_goes_to_review(settings, conn):
+    # The real client and embedder, with no key, so the unavailable path is the real one
+    client = OpenAIClient(api_key=None, model="gpt-6-luna")
+    classifier = llm_classifier(conn, client, Embedder(api_key=None))
+
+    complaint_id, outcome = handle_needs_llm(settings, conn, classifier)
+
+    assert outcome == "baseline_fallback"
+    result = db.get_result(conn, complaint_id)
+    assert (result.decided_by, result.status, result.review_reason) == (
+        "baseline_fallback",
+        "needs_review",
+        "llm_unavailable",
+    )
+    assert result.product == "Credit card"
+
+    review = poll_for(new_consumer(settings, TOPIC_REVIEW), complaint_id)
+    assert review is not None, "no review message for the fallback"
+    assert decode(review, ReviewMessage).llm is None
