@@ -8,6 +8,7 @@ import psycopg
 import pytest
 
 from pipeline import db
+from pipeline.embeddings import EMBEDDING_DIM
 from pipeline.schemas import ComplaintMessage, ResultRecord
 
 pytestmark = pytest.mark.integration
@@ -92,3 +93,47 @@ def test_transaction_rolls_back_both_inserts_on_error(conn):
             db.insert_result(conn, make_result("b"))  # no complaint "b", so this fails
 
     assert db.get_complaint(conn, "a") is None
+
+
+def direction(*weights: float) -> list[float]:
+    """A vector pointing mostly along the first few dimensions, padded with zeros."""
+
+    return list(weights) + [0.0] * (EMBEDDING_DIM - len(weights))
+
+
+def save_example(conn, complaint_id: str, issue: str, embedding: list[float]) -> None:
+    db.insert_training_examples(
+        conn,
+        [
+            {
+                "complaint_id": complaint_id,
+                "product": "Credit card",
+                "issue": issue,
+                "narrative": f"complaint about {issue}",
+                "embedding": embedding,
+            }
+        ],
+    )
+
+
+def test_nearest_examples_come_first(conn):
+    save_example(conn, "far", "Far away", direction(0.0, 0.0, 1.0))
+    save_example(conn, "near", "Nearest", direction(1.0, 0.1, 0.0))
+    save_example(conn, "middle", "In between", direction(1.0, 1.0, 0.0))
+
+    examples = db.similar_examples(conn, direction(1.0, 0.0, 0.0), k=3)
+
+    assert [example.issue for example in examples] == ["Nearest", "In between", "Far away"]
+    assert examples[0].narrative == "complaint about Nearest"
+    assert examples[0].product == "Credit card"
+
+
+def test_only_k_similar_examples_are_returned(conn):
+    for i in range(10):
+        save_example(conn, f"c-{i}", f"Issue {i}", direction(1.0, float(i)))
+
+    assert len(db.similar_examples(conn, direction(1.0, 0.0), k=5)) == 5
+
+
+def test_no_training_examples_gives_an_empty_list(conn):
+    assert db.similar_examples(conn, direction(1.0), k=5) == []

@@ -8,6 +8,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 from pipeline.config import Settings, get_settings
+from pipeline.prompt import Example
 from pipeline.schemas import ComplaintMessage, ResultRecord
 
 # created_at and updated_at are filled in by the database
@@ -122,3 +123,19 @@ def insert_training_examples(conn: psycopg.Connection, examples: list[dict[str, 
                 for example in examples
             ],
         )
+
+
+def similar_examples(conn: psycopg.Connection, embedding: list[float], k: int) -> list[Example]:
+    """The k training examples closest to this embedding, nearest first, by cosine distance."""
+
+    rows = conn.execute(
+        """
+        SELECT narrative, product, issue
+        FROM training_examples
+        ORDER BY embedding <=> %s::vector
+        LIMIT %s
+        """,
+        (vector_literal(embedding), k),
+    ).fetchall()
+
+    return [Example(narrative=row["narrative"], product=row["product"], issue=row["issue"]) for row in rows]
