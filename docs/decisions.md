@@ -4,6 +4,7 @@ Every change to a "starting value" from the spec's Decisions table, and every an
 
 ## 2026-11-17
 
+- **To revisit when tuning thresholds: the LLM's confidence is overconfident.** On the first 20 live complaints (all ones the baseline was unsure about), GPT-6 Luna averaged 0.91 confidence while getting the product right 75% of the time and the issue 60%. With confidence almost always above `LLM_CONFIDENCE_THRESHOLD` (0.60), the `low_llm_confidence` rule rarely sends anything to review. Twenty complaints are too few to act on; the evaluation's review-rate versus accuracy curve should decide whether the LLM's confidence is usable at some threshold, or whether review needs another signal (agreement with the baseline, how consistent the nearest examples' labels are, or separate confidences for product and issue). No change made yet.
 - **`decided_by = 'fallback'` renamed to `'baseline_fallback'`** (migration `003_baseline_fallback_rename.sql`). The value now says whose answer was saved, matching the routing function `fallback_to_baseline` and the worker's `baseline_fallback` log outcome. Done before any deployment, while no fallback rows existed.
 
 ## 2026-11-16
