@@ -17,6 +17,9 @@ STANDARD_ATTRIBUTES = set(vars(logging.makeLogRecord({}))) | {"message", "asctim
 
 TEXT_FORMAT = "%(asctime)s %(levelname)s %(message)s"
 
+# Libraries that log every HTTP request at INFO; only their warnings and errors are kept
+QUIET_LOGGERS = ["httpx2"]
+
 
 class JsonFormatter(logging.Formatter):
     """Writes each log record as one JSON line, including any fields passed with `extra=`."""
@@ -55,6 +58,9 @@ def setup_logging(worker: str, log_format: Literal["text", "json"] = "text") -> 
 
     # force replaces any handlers set up earlier, so this always wins
     logging.basicConfig(level=logging.INFO, handlers=[handler], force=True)
+
+    for name in QUIET_LOGGERS:
+        logging.getLogger(name).setLevel(logging.WARNING)
 
 
 def log_processed(

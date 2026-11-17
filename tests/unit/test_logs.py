@@ -75,6 +75,14 @@ def test_setup_logging_uses_the_chosen_format(restore_logging, log_format, forma
     assert type(handler.formatter) is formatter_type
 
 
+def test_http_request_lines_are_hidden_but_warnings_are_kept(restore_logging):
+    setup_logging("llm-worker")
+
+    http_logger = logging.getLogger("httpx2")
+    assert not http_logger.isEnabledFor(logging.INFO)
+    assert http_logger.isEnabledFor(logging.WARNING)
+
+
 def test_log_processed_writes_one_line_with_the_message_fields(caplog):
     caplog.set_level(logging.INFO)
 
