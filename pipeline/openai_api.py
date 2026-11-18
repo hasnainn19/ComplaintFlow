@@ -11,13 +11,16 @@ from contextlib import contextmanager
 
 import openai
 
-# Error codes OpenAI uses for an account with no credit left; either can arrive,
-# with a rate limit status or another error status
+# Errors that retrying cannot fix: the key is missing, rejected or lacks permission,
+# or the account has no credit left. Out of credit is recognised by its error code,
+# which can come with any status, so it cannot be listed as an error type.
+AUTH_ERRORS = (openai.AuthenticationError, openai.PermissionDeniedError)
 OUT_OF_CREDIT_CODES = {"insufficient_quota", "credit_balance_exhausted"}
 
-
 # Errors that usually clear on a later try: rate limit, timeout or network
-# failure (APIConnectionError covers both), and OpenAI server errors
+# failure (APIConnectionError covers both), and OpenAI server errors.
+# An out-of-credit rate limit error is not retried: unavailable_on_permanent_errors
+# turns it into LLMUnavailable before a caller can see it.
 TEMPORARY_ERRORS = (openai.RateLimitError, openai.APIConnectionError, openai.InternalServerError)
 
 
@@ -49,7 +52,7 @@ def unavailable_on_permanent_errors() -> Iterator[None]:
 
     try:
         yield
-    except (openai.AuthenticationError, openai.PermissionDeniedError) as error:
+    except AUTH_ERRORS as error:
         raise LLMUnavailable(f"OpenAI API key rejected: {error}") from error
     except openai.APIStatusError as error:
         if error.code in OUT_OF_CREDIT_CODES:
