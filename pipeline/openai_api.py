@@ -1,7 +1,7 @@
 """Shared setup for calls to OpenAI, used by the LLM client and the embedder.
 
 Creates the OpenAI client, and sorts its errors: ones that retrying cannot fix
-become LLMUnavailable, temporary ones pass through for the caller to retry.
+become OpenAIUnavailable, temporary ones pass through for the caller to retry.
 """
 
 from __future__ import annotations
@@ -20,12 +20,16 @@ OUT_OF_CREDIT_CODES = {"insufficient_quota", "credit_balance_exhausted"}
 # Errors that usually clear on a later try: rate limit, timeout or network
 # failure (APIConnectionError covers both), and OpenAI server errors.
 # An out-of-credit rate limit error is not retried: unavailable_on_permanent_errors
-# turns it into LLMUnavailable before a caller can see it.
+# turns it into OpenAIUnavailable before a caller can see it.
 TEMPORARY_ERRORS = (openai.RateLimitError, openai.APIConnectionError, openai.InternalServerError)
 
 
-class LLMUnavailable(Exception):
-    """The LLM cannot be used, and retrying will not help (no credit, bad or missing key)."""
+class OpenAIUnavailable(Exception):
+    """OpenAI cannot be used for LLM or embedding calls, and retrying will not help.
+
+    Raised when no key is set, the key is rejected or lacks permission, or the
+    account has no credit left.
+    """
 
 
 def make_openai_client(api_key: str | None, timeout: float = 30.0) -> openai.OpenAI | None:
@@ -44,7 +48,7 @@ def make_openai_client(api_key: str | None, timeout: float = 30.0) -> openai.Ope
 
 @contextmanager
 def unavailable_on_permanent_errors() -> Iterator[None]:
-    """Turn OpenAI errors that retrying cannot fix into LLMUnavailable.
+    """Turn OpenAI errors that retrying cannot fix into OpenAIUnavailable.
 
     Temporary errors (timeout, network, rate limit, server error) pass through
     unchanged so the caller can retry later.
@@ -53,8 +57,8 @@ def unavailable_on_permanent_errors() -> Iterator[None]:
     try:
         yield
     except AUTH_ERRORS as error:
-        raise LLMUnavailable(f"OpenAI API key rejected: {error}") from error
+        raise OpenAIUnavailable(f"OpenAI API key rejected: {error}") from error
     except openai.APIStatusError as error:
         if error.code in OUT_OF_CREDIT_CODES:
-            raise LLMUnavailable(f"OpenAI account is out of credit: {error}") from error
+            raise OpenAIUnavailable(f"OpenAI account is out of credit: {error}") from error
         raise

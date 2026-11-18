@@ -39,7 +39,7 @@ from pipeline.kafka import (
 )
 from pipeline.llm_client import OpenAIClient
 from pipeline.logs import log_processed, setup_logging
-from pipeline.openai_api import LLMUnavailable
+from pipeline.openai_api import OpenAIUnavailable
 from pipeline.redis_cache import AnswerCache, DailyCallCounter, make_redis
 from pipeline.routing import fallback_to_baseline, llm_result, review_message
 from pipeline.schemas import ClassifiedEvent, LLMOutput, NeedsLLMMessage, ResultRecord
@@ -123,7 +123,7 @@ def decide(
 
     try:
         answer = classifier.answer(needs.narrative)
-    except LLMUnavailable as error:
+    except OpenAIUnavailable as error:
         log.warning("LLM unavailable, saving the baseline answer: %s", error)
         return fallback_to_baseline(needs, "llm_unavailable"), None
 

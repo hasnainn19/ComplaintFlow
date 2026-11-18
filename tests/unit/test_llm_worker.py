@@ -10,7 +10,7 @@ import pytest
 
 from pipeline.classifiers.llm import LLMAnswer
 from pipeline.config import Settings
-from pipeline.openai_api import LLMUnavailable
+from pipeline.openai_api import OpenAIUnavailable
 from pipeline.schemas import (
     BaselineGuess,
     ClassifiedEvent,
@@ -242,7 +242,7 @@ def test_daily_cap_reached_falls_back_without_calling_the_llm(db):
 def test_unavailable_llm_falls_back_to_the_baseline_answer(db):
     producer = FakeProducer()
 
-    outcome = run_handle(FakeClassifier(error=LLMUnavailable("No LLM API key is set")), producer)
+    outcome = run_handle(FakeClassifier(error=OpenAIUnavailable("No LLM API key is set")), producer)
 
     assert outcome == "baseline_fallback"
     result = db.results["8123456"]

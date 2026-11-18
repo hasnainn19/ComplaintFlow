@@ -11,7 +11,7 @@ from pipeline.classifiers.llm import InvalidLLMOutput, LLMClassifier
 from pipeline.cost import embedding_cost, llm_cost
 from pipeline.embeddings import Embeddings
 from pipeline.llm_client import LLMReply
-from pipeline.openai_api import LLMUnavailable
+from pipeline.openai_api import OpenAIUnavailable
 from pipeline.prompt import Example
 
 ALLOWED_ISSUES = {
@@ -116,9 +116,9 @@ def test_classify_raises_when_no_answer_is_valid():
 
 
 def test_unavailable_llm_reaches_the_caller():
-    client = FakeClient(error=LLMUnavailable("No LLM API key is set"))
+    client = FakeClient(error=OpenAIUnavailable("No LLM API key is set"))
 
-    with pytest.raises(LLMUnavailable):
+    with pytest.raises(OpenAIUnavailable):
         make_classifier(client).classify("My card was charged a late fee.")
 
 

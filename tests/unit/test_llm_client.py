@@ -9,7 +9,7 @@ import openai
 import pytest
 
 from pipeline.llm_client import OpenAIClient
-from pipeline.openai_api import LLMUnavailable
+from pipeline.openai_api import OpenAIUnavailable
 
 SCHEMA = {
     "type": "object",
@@ -84,7 +84,7 @@ def test_request_asks_for_the_schema_with_no_reasoning():
 def test_missing_api_key_is_unavailable():
     client = OpenAIClient(api_key=None, model="gpt-6-luna")
 
-    with pytest.raises(LLMUnavailable, match="No LLM API key"):
+    with pytest.raises(OpenAIUnavailable, match="No LLM API key"):
         complete(client)
 
 
@@ -103,7 +103,7 @@ def test_missing_api_key_is_unavailable():
 def test_errors_retrying_cannot_fix_are_unavailable(error):
     client = OpenAIClient(api_key="sk-test", model="gpt-6-luna", client=fake_client(error=error))
 
-    with pytest.raises(LLMUnavailable):
+    with pytest.raises(OpenAIUnavailable):
         complete(client)
 
 

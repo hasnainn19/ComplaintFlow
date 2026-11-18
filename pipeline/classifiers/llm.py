@@ -50,7 +50,7 @@ class LLMClassifier:
 
     An answer that fails validation is retried once, with the validation error
     added to the prompt. Errors from the client and embedder are not caught:
-    temporary ones and LLMUnavailable reach the caller unchanged.
+    temporary ones and OpenAIUnavailable reach the caller unchanged.
     """
 
     def __init__(

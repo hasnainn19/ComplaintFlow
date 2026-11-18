@@ -9,7 +9,7 @@ import openai
 import pytest
 
 from pipeline.embeddings import BATCH_SIZE, EMBEDDING_DIM, EMBEDDING_MODEL, MAX_TEXT_CHARS, Embedder
-from pipeline.openai_api import LLMUnavailable
+from pipeline.openai_api import OpenAIUnavailable
 
 
 class FakeEmbeddings:
@@ -80,7 +80,7 @@ def test_no_texts_makes_no_request():
 
 
 def test_missing_api_key_is_unavailable():
-    with pytest.raises(LLMUnavailable):
+    with pytest.raises(OpenAIUnavailable):
         Embedder(api_key=None).embed(["a complaint"])
 
 
@@ -91,5 +91,5 @@ def test_rejected_key_is_unavailable():
     )
     embedder, _ = make_embedder(error)
 
-    with pytest.raises(LLMUnavailable):
+    with pytest.raises(OpenAIUnavailable):
         embedder.embed(["a complaint"])

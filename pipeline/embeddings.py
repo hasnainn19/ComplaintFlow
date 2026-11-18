@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from pipeline.openai_api import LLMUnavailable, make_openai_client, unavailable_on_permanent_errors
+from pipeline.openai_api import OpenAIUnavailable, make_openai_client, unavailable_on_permanent_errors
 
 EMBEDDING_MODEL = "text-embedding-3-small"
 # Shortened from the model's full 1,536, matching VECTOR(512) in the database
@@ -28,7 +28,7 @@ class Embedder:
     """Embeds texts in batches, returning vectors in the same order as the texts.
 
     Errors are handled like OpenAIClient's: temporary ones are raised unchanged,
-    ones retrying cannot fix are raised as LLMUnavailable.
+    ones retrying cannot fix are raised as OpenAIUnavailable.
     """
 
     def __init__(self, api_key: str | None, timeout: float = 30.0, client: Any = None):
@@ -36,7 +36,7 @@ class Embedder:
 
     def embed(self, texts: list[str]) -> Embeddings:
         if self.client is None:
-            raise LLMUnavailable("No LLM API key is set")
+            raise OpenAIUnavailable("No LLM API key is set")
 
         vectors: list[list[float]] = []
         tokens = 0

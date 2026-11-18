@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from pipeline.openai_api import LLMUnavailable, make_openai_client, unavailable_on_permanent_errors
+from pipeline.openai_api import OpenAIUnavailable, make_openai_client, unavailable_on_permanent_errors
 
 
 @dataclass
@@ -20,7 +20,7 @@ class OpenAIClient:
 
     Temporary errors (timeout, network, rate limit, server error) are raised as
     OpenAI's own exceptions so the caller can retry later. Errors that retrying
-    cannot fix are raised as LLMUnavailable.
+    cannot fix are raised as OpenAIUnavailable.
     """
 
     def __init__(self, api_key: str | None, model: str, timeout: float = 30.0, client: Any = None):
@@ -29,7 +29,7 @@ class OpenAIClient:
 
     def complete(self, system: str, user: str, schema_name: str, schema: dict) -> LLMReply:
         if self.client is None:
-            raise LLMUnavailable("No LLM API key is set")
+            raise OpenAIUnavailable("No LLM API key is set")
 
         with unavailable_on_permanent_errors():
             response = self.client.responses.create(
