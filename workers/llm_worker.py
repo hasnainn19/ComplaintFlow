@@ -10,18 +10,16 @@ also go to complaints.review. Stop it with Ctrl+C; it finishes the current compl
 
 from __future__ import annotations
 
-import json
 import logging
 import time
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Literal
 
 import psycopg
 from confluent_kafka import Message, Producer
 from pydantic import ValidationError
 
-from pipeline.classifiers.llm import LLMAnswer, LLMClassifier
+from pipeline.classifiers.llm import LLMAnswer, LLMClassifier, load_allowed_issues
 from pipeline.config import Settings, get_settings
 from pipeline.db import connect, get_result, insert_result, similar_examples
 from pipeline.embeddings import Embedder
@@ -144,14 +142,6 @@ def announce(conn: psycopg.Connection, producer: Producer, complaint_id: str) ->
     saved = get_result(conn, complaint_id)
     event = ClassifiedEvent(complaint_id=complaint_id, event="created", result=saved)
     send(producer, TOPIC_CLASSIFIED, complaint_id, event)
-
-
-def load_allowed_issues(model_dir: str) -> dict[str, list[str]]:
-    """The products and issues the LLM may choose from: the same ones the baseline was trained on."""
-
-    metadata = json.loads((Path(model_dir) / "metadata.json").read_text())
-
-    return metadata["allowed_issues_by_product"]
 
 
 def run(settings: Settings | None = None) -> None:

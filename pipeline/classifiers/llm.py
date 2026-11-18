@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 from pydantic import ValidationError
 
@@ -13,6 +15,17 @@ from pipeline.embeddings import Embedder
 from pipeline.llm_client import OpenAIClient
 from pipeline.prompt import Example, answer_schema, build_prompt
 from pipeline.schemas import LLMClassification
+
+
+def load_allowed_issues(model_dir: str | Path) -> dict[str, list[str]]:
+    """The products and issues the LLM may choose from.
+
+    The same lists the baseline was trained on, read from the metadata.json saved with its model.
+    """
+
+    metadata = json.loads((Path(model_dir) / "metadata.json").read_text())
+
+    return metadata["allowed_issues_by_product"]
 
 
 class InvalidLLMOutput(Exception):
