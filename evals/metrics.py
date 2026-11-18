@@ -65,6 +65,20 @@ def latency_percentiles(latencies_ms: Sequence[float]) -> dict:
     return {"median_ms": float(median), "p95_ms": float(p95)}
 
 
+def review_reason_rates(reasons: Sequence[str | None]) -> dict[str, float]:
+    """For each review reason, the share of all complaints sent to review for it; None means not sent."""
+
+    if not reasons:
+        return {}
+
+    counts: dict[str, int] = {}
+    for reason in reasons:
+        if reason is not None:
+            counts[reason] = counts.get(reason, 0) + 1
+
+    return {reason: count / len(reasons) for reason, count in sorted(counts.items())}
+
+
 def review_rate(statuses: Sequence[str]) -> float:
     """Share of complaints sent to a person for review."""
 

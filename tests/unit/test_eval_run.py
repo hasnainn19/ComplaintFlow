@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import json
 
+import httpx2
+import openai
 import pandas as pd
 import pytest
 
 from evals import run
 from evals.config import EvalConfig
-from pipeline.schemas import BaselineGuess
+from pipeline.classifiers.llm import LLMAnswer
+from pipeline.schemas import BaselineGuess, LLMClassification
 
 SAMPLE = pd.DataFrame(
     {
@@ -85,3 +88,89 @@ def test_limit_takes_the_first_complaints(tmp_path):
     config = EvalConfig(name="baseline", approach="baseline", sample_file=sample_file, limit=2)
 
     assert len(run.load_sample(config)) == 2
+
+
+ALLOWED_ISSUES = {"Credit card": ["Fees or interest"], "Mortgage": ["Trouble during payment process"]}
+
+
+def llm_answer(confidence: float | None) -> LLMAnswer:
+    """An answer of Credit card / Fees or interest at this confidence, or an invalid one for None."""
+
+    classification = None
+    if confidence is not None:
+        classification = LLMClassification.model_validate(
+            {
+                "product": "Credit card",
+                "issue": "Fees or interest",
+                "urgency": "medium",
+                "urgency_reason": "A fee was charged.",
+                "summary": "The customer was charged a fee.",
+                "confidence": confidence,
+            },
+            context={"allowed_issues": ALLOWED_ISSUES},
+        )
+
+    return LLMAnswer(
+        classification=classification,
+        model="gpt-6-luna",
+        input_tokens=2700,
+        output_tokens=110,
+        cost_usd=0.0003,
+        last_error=None if classification else "unknown product: 'Pet insurance'",
+    )
+
+
+class FakeLLMClassifier:
+    """Gives the answers in order, one per complaint, raising any that are exceptions."""
+
+    def __init__(self, *answers):
+        self.answers = list(answers)
+
+    def answer(self, narrative):
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+
+        return answer
+
+
+def test_llm_rows_record_the_answer_and_why_any_went_to_review():
+    classifier = FakeLLMClassifier(llm_answer(0.9), llm_answer(0.4), llm_answer(None))
+
+    confident, unsure, invalid = run.run_llm(SAMPLE, classifier, confidence_threshold=0.60)
+
+    assert (confident["status"], confident["review_reason"]) == ("done", None)
+    assert (confident["summary"], confident["cost_usd"]) == ("The customer was charged a fee.", 0.0003)
+
+    assert (unsure["status"], unsure["review_reason"]) == ("needs_review", "low_llm_confidence")
+    assert unsure["product"] == "Credit card"
+
+    assert (invalid["status"], invalid["review_reason"]) == ("needs_review", "invalid_output")
+    assert (invalid["product"], invalid["issue"]) == (None, None)
+    assert invalid["error"] == "unknown product: 'Pet insurance'"
+
+
+def test_score_counts_an_invalid_answer_as_wrong_and_breaks_down_review_reasons():
+    classifier = FakeLLMClassifier(llm_answer(0.9), llm_answer(0.4), llm_answer(None))
+
+    scores = run.score(run.run_llm(SAMPLE, classifier, confidence_threshold=0.60))
+
+    # Complaints 3 and 1 are credit card and answered as such; complaint 2 had no valid answer
+    assert scores["product_accuracy"] == pytest.approx(2 / 3)
+    assert scores["review_rate"] == pytest.approx(2 / 3)
+    assert scores["review_reasons"] == {
+        "invalid_output": pytest.approx(1 / 3),
+        "low_llm_confidence": pytest.approx(1 / 3),
+    }
+    assert run.NO_ANSWER in scores["product_confusion"]["labels"]
+
+
+def test_temporary_error_waits_and_tries_again():
+    timeout = openai.APITimeoutError(request=httpx2.Request("POST", "https://api.openai.com/v1/responses"))
+    classifier = FakeLLMClassifier(timeout, llm_answer(0.9), llm_answer(0.9), llm_answer(0.9))
+    waits = []
+
+    rows = run.run_llm(SAMPLE, classifier, confidence_threshold=0.60, sleep=waits.append)
+
+    assert len(rows) == 3
+    assert waits == [run.WAIT_SECONDS]

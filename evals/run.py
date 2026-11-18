@@ -2,6 +2,9 @@
 
 Usage (from the project root):
     uv run python -m evals.run --config evals/configs/baseline.yaml
+    uv run python -m evals.run --config evals/configs/llm.yaml --limit 20
+
+LLM runs need Postgres running with the training examples loaded, and LLM_API_KEY set.
 
 Classifies a fixed sample of held-out complaints, scores the answers against the
 true CFPB labels, and saves one JSON file in evals/results/: the config, the git
@@ -14,6 +17,7 @@ import argparse
 import json
 import subprocess
 import time
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -23,8 +27,23 @@ import pandas as pd
 from evals import metrics
 from evals.config import EvalConfig, load_config
 from pipeline.classifiers.baseline import BaselineClassifier
+from pipeline.classifiers.llm import LLMAnswer, LLMClassifier, load_allowed_issues
+from pipeline.config import get_settings
+from pipeline.db import connect, similar_examples
+from pipeline.embeddings import Embedder
+from pipeline.llm_client import OpenAIClient
+from pipeline.openai_api import TEMPORARY_ERRORS, OpenAIUnavailable
 
 RESULTS_DIR = Path("evals/results")
+
+# Stands in for the product and issue of a complaint with no valid answer, so it scores as wrong
+NO_ANSWER = "(no answer)"
+
+# A complaint that hits a temporary OpenAI error waits and tries again, up to MAX_WAITS times
+WAIT_SECONDS = 20
+MAX_WAITS = 10
+
+PROGRESS_EVERY = 50
 
 
 def load_sample(config: EvalConfig) -> pd.DataFrame:
@@ -54,6 +73,7 @@ def run_baseline(sample: pd.DataFrame, classifier: BaselineClassifier) -> list[d
                 "product_confidence": guess.product_confidence,
                 "issue_confidence": guess.issue_confidence,
                 "status": "done",
+                "review_reason": None,
                 "cost_usd": 0.0,
                 "latency_ms": latency_ms,
             }
@@ -62,13 +82,87 @@ def run_baseline(sample: pd.DataFrame, classifier: BaselineClassifier) -> list[d
     return rows
 
 
+def run_llm(
+    sample: pd.DataFrame,
+    classifier: LLMClassifier,
+    confidence_threshold: float,
+    sleep: Callable[[float], None] = time.sleep,
+) -> list[dict[str, Any]]:
+    """One row per complaint with the LLM's answer, what it cost and how long it took.
+
+    Answers below the confidence threshold count as sent to review, as do answers
+    still invalid after the classifier's retry; those have no product or issue.
+    """
+
+    rows = []
+    for number, complaint in enumerate(sample.to_dict("records"), start=1):
+        started = time.perf_counter()
+        answer = answer_with_waits(classifier, complaint["narrative"], sleep)
+        latency_ms = (time.perf_counter() - started) * 1000
+
+        rows.append(llm_row(complaint, answer, confidence_threshold, latency_ms))
+
+        if number % PROGRESS_EVERY == 0:
+            print(f"  classified {number:,} of {len(sample):,}")
+
+    return rows
+
+
+def answer_with_waits(
+    classifier: LLMClassifier, narrative: str, sleep: Callable[[float], None]
+) -> LLMAnswer:
+    """The classifier's answer, waiting and trying again after a temporary OpenAI error."""
+
+    for _ in range(MAX_WAITS):
+        try:
+            return classifier.answer(narrative)
+        except TEMPORARY_ERRORS as error:
+            print(f"  {type(error).__name__}, waiting {WAIT_SECONDS}s")
+            sleep(WAIT_SECONDS)
+
+    # Last try: if the error has not cleared, it is raised
+    return classifier.answer(narrative)
+
+
+def llm_row(
+    complaint: dict[str, Any], answer: LLMAnswer, confidence_threshold: float, latency_ms: float
+) -> dict[str, Any]:
+    classification = answer.classification
+
+    if classification is None:
+        status, reason = "needs_review", "invalid_output"
+    elif classification.confidence < confidence_threshold:
+        status, reason = "needs_review", "low_llm_confidence"
+    else:
+        status, reason = "done", None
+
+    return {
+        "complaint_id": str(complaint["complaint_id"]),
+        "true_product": complaint["product"],
+        "true_issue": complaint["issue"],
+        "product": classification.product if classification else None,
+        "issue": classification.issue if classification else None,
+        "llm_confidence": classification.confidence if classification else None,
+        "urgency": classification.urgency if classification else None,
+        "urgency_reason": classification.urgency_reason if classification else None,
+        "summary": classification.summary if classification else None,
+        "status": status,
+        "review_reason": reason,
+        "error": answer.last_error,
+        "input_tokens": answer.input_tokens,
+        "output_tokens": answer.output_tokens,
+        "cost_usd": answer.cost_usd,
+        "latency_ms": latency_ms,
+    }
+
+
 def score(rows: list[dict[str, Any]]) -> dict[str, Any]:
     """The metrics for a run, from its rows. Every approach's rows share these fields."""
 
     true_products = [row["true_product"] for row in rows]
-    products = [row["product"] for row in rows]
+    products = [row["product"] or NO_ANSWER for row in rows]
     true_issues = [row["true_issue"] for row in rows]
-    issues = [row["issue"] for row in rows]
+    issues = [row["issue"] or NO_ANSWER for row in rows]
 
     return {
         "product_accuracy": metrics.accuracy(true_products, products),
@@ -77,6 +171,7 @@ def score(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "cost_per_1000_usd": metrics.cost_per_1000([row["cost_usd"] for row in rows]),
         **metrics.latency_percentiles([row["latency_ms"] for row in rows]),
         "review_rate": metrics.review_rate([row["status"] for row in rows]),
+        "review_reasons": metrics.review_reason_rates([row["review_reason"] for row in rows]),
         "product_confusion": metrics.confusion(true_products, products),
         "issue_confusion": metrics.confusion(true_issues, issues),
     }
@@ -116,27 +211,56 @@ def save_result(result: dict[str, Any], results_dir: Path = RESULTS_DIR) -> Path
     return path
 
 
+def classify(config: EvalConfig, sample: pd.DataFrame) -> list[dict[str, Any]]:
+    if config.approach == "baseline":
+        return run_baseline(sample, BaselineClassifier.load(config.baseline_model_dir))
+
+    settings = get_settings()
+    api_key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else None
+
+    with connect(settings) as conn:
+        classifier = LLMClassifier(
+            client=OpenAIClient(api_key, config.llm_model),
+            embedder=Embedder(api_key),
+            find_similar=lambda embedding: similar_examples(conn, embedding, config.few_shot_k),
+            allowed_issues=load_allowed_issues(config.baseline_model_dir),
+        )
+
+        return run_llm(sample, classifier, config.llm_confidence_threshold)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--config", type=Path, required=True)
+    parser.add_argument(
+        "--limit", type=int, default=None, help="classify only the first this many complaints"
+    )
     args = parser.parse_args()
 
     config = load_config(args.config)
+    if args.limit:
+        config = config.model_copy(update={"limit": args.limit})
 
-    if config.approach != "baseline":
-        raise SystemExit(f"{config.approach} runs are not supported yet")
+    if config.approach == "hybrid":
+        raise SystemExit("hybrid runs are not supported yet")
 
     sample = load_sample(config)
     print(f"Running {config.name} on {len(sample):,} complaints...")
 
-    rows = run_baseline(sample, BaselineClassifier.load(config.baseline_model_dir))
+    try:
+        rows = classify(config, sample)
+    except OpenAIUnavailable as error:
+        # Saving a run of unanswered complaints would measure the account, not the LLM
+        raise SystemExit(f"Stopped, nothing saved: {error}") from error
+
     result = build_result(config, rows)
     path = save_result(result)
 
     scores = result["metrics"]
     print(
         f"Product accuracy {scores['product_accuracy']:.3f}, issue macro-F1 {scores['issue_macro_f1']:.3f}, "
-        f"cost per 1,000 ${scores['cost_per_1000_usd']:.4f}, median {scores['median_ms']:.1f} ms"
+        f"cost per 1,000 ${scores['cost_per_1000_usd']:.4f}, median {scores['median_ms']:.1f} ms, "
+        f"review rate {scores['review_rate']:.3f}"
     )
     print(f"Saved {path}")
 

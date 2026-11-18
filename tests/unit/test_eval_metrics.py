@@ -6,7 +6,15 @@ import json
 
 import pytest
 
-from evals.metrics import accuracy, confusion, cost_per_1000, latency_percentiles, macro_f1, review_rate
+from evals.metrics import (
+    accuracy,
+    confusion,
+    cost_per_1000,
+    latency_percentiles,
+    macro_f1,
+    review_rate,
+    review_reason_rates,
+)
 
 
 def test_accuracy_is_the_share_of_matches():
@@ -54,6 +62,12 @@ def test_review_rate_is_the_share_needing_review():
     assert review_rate(["done", "needs_review", "done", "done"]) == 0.25
 
 
+def test_review_reason_rates_are_shares_of_all_complaints():
+    reasons = [None, "low_llm_confidence", None, "invalid_output", "low_llm_confidence"]
+
+    assert review_reason_rates(reasons) == {"invalid_output": 0.2, "low_llm_confidence": 0.4}
+
+
 @pytest.mark.parametrize(
     ("function", "empty_result"),
     [
@@ -63,6 +77,7 @@ def test_review_rate_is_the_share_needing_review():
         (lambda: review_rate([]), 0.0),
         (lambda: latency_percentiles([]), {"median_ms": None, "p95_ms": None}),
         (lambda: confusion([], []), {"labels": [], "matrix": []}),
+        (lambda: review_reason_rates([]), {}),
     ],
 )
 def test_empty_input_gives_an_empty_result_instead_of_an_error(function, empty_result):
