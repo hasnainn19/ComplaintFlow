@@ -9,7 +9,7 @@ import openai
 import pytest
 
 from pipeline.embeddings import BATCH_SIZE, EMBEDDING_DIM, EMBEDDING_MODEL, MAX_TEXT_CHARS, Embedder
-from pipeline.llm_client import LLMUnavailable
+from pipeline.openai_api import LLMUnavailable
 
 
 class FakeEmbeddings:

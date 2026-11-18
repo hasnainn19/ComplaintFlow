@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from pipeline.llm_client import LLMUnavailable, make_openai_client, unavailable_on_permanent_errors
+from pipeline.openai_api import LLMUnavailable, make_openai_client, unavailable_on_permanent_errors
 
 EMBEDDING_MODEL = "text-embedding-3-small"
 # Shortened from the model's full 1,536, matching VECTOR(512) in the database

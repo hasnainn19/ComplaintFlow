@@ -8,7 +8,8 @@ import httpx2
 import openai
 import pytest
 
-from pipeline.llm_client import LLMUnavailable, OpenAIClient
+from pipeline.llm_client import OpenAIClient
+from pipeline.openai_api import LLMUnavailable
 
 SCHEMA = {
     "type": "object",

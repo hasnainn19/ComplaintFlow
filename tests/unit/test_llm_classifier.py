@@ -10,7 +10,8 @@ from pipeline.classifiers.base import Classifier
 from pipeline.classifiers.llm import InvalidLLMOutput, LLMClassifier
 from pipeline.cost import embedding_cost, llm_cost
 from pipeline.embeddings import Embeddings
-from pipeline.llm_client import LLMReply, LLMUnavailable
+from pipeline.llm_client import LLMReply
+from pipeline.openai_api import LLMUnavailable
 from pipeline.prompt import Example
 
 ALLOWED_ISSUES = {

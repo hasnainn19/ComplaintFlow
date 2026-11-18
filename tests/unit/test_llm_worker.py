@@ -10,7 +10,7 @@ import pytest
 
 from pipeline.classifiers.llm import LLMAnswer
 from pipeline.config import Settings
-from pipeline.llm_client import LLMUnavailable
+from pipeline.openai_api import LLMUnavailable
 from pipeline.schemas import (
     BaselineGuess,
     ClassifiedEvent,

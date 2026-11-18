@@ -16,7 +16,6 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-import openai
 import pandas as pd
 import psycopg
 
@@ -24,6 +23,7 @@ from pipeline.config import get_settings
 from pipeline.cost import embedding_cost
 from pipeline.db import connect, insert_training_examples, training_example_ids
 from pipeline.embeddings import Embedder, Embeddings
+from pipeline.openai_api import TEMPORARY_ERRORS
 
 DEFAULT_FILE = Path("data/processed/train.parquet")
 DEFAULT_SAMPLE_SIZE = 20000
@@ -38,10 +38,6 @@ CHUNK_SIZE = 1000
 # A chunk that hits a temporary error waits and tries again, up to MAX_WAITS times
 WAIT_SECONDS = 20
 MAX_WAITS = 10
-
-# Errors that usually clear on a later try: rate limit, timeout or network
-# failure (APIConnectionError covers both), and OpenAI server errors
-TEMPORARY_ERRORS = (openai.RateLimitError, openai.APIConnectionError, openai.InternalServerError)
 
 
 def stratified_sample(df: pd.DataFrame, size: int, seed: int = SEED) -> pd.DataFrame:

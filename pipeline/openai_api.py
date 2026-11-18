@@ -1,0 +1,57 @@
+"""Shared setup for calls to OpenAI, used by the LLM client and the embedder.
+
+Creates the OpenAI client, and sorts its errors: ones that retrying cannot fix
+become LLMUnavailable, temporary ones pass through for the caller to retry.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+import openai
+
+# Error codes OpenAI uses for an account with no credit left; either can arrive,
+# with a rate limit status or another error status
+OUT_OF_CREDIT_CODES = {"insufficient_quota", "credit_balance_exhausted"}
+
+
+# Errors that usually clear on a later try: rate limit, timeout or network
+# failure (APIConnectionError covers both), and OpenAI server errors
+TEMPORARY_ERRORS = (openai.RateLimitError, openai.APIConnectionError, openai.InternalServerError)
+
+
+class LLMUnavailable(Exception):
+    """The LLM cannot be used, and retrying will not help (no credit, bad or missing key)."""
+
+
+def make_openai_client(api_key: str | None, timeout: float = 30.0) -> openai.OpenAI | None:
+    """An OpenAI client, or None when no key is set.
+
+    A missing key is reported on the first call rather than here, so a worker can
+    still start and save fallbacks. max_retries=0 because retries go through the
+    retry topic, with its delays.
+    """
+
+    if not api_key:
+        return None
+
+    return openai.OpenAI(api_key=api_key, timeout=timeout, max_retries=0)
+
+
+@contextmanager
+def unavailable_on_permanent_errors() -> Iterator[None]:
+    """Turn OpenAI errors that retrying cannot fix into LLMUnavailable.
+
+    Temporary errors (timeout, network, rate limit, server error) pass through
+    unchanged so the caller can retry later.
+    """
+
+    try:
+        yield
+    except (openai.AuthenticationError, openai.PermissionDeniedError) as error:
+        raise LLMUnavailable(f"OpenAI API key rejected: {error}") from error
+    except openai.APIStatusError as error:
+        if error.code in OUT_OF_CREDIT_CODES:
+            raise LLMUnavailable(f"OpenAI account is out of credit: {error}") from error
+        raise

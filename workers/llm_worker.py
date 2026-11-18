@@ -37,8 +37,9 @@ from pipeline.kafka import (
     message_key,
     send,
 )
-from pipeline.llm_client import LLMUnavailable, OpenAIClient
+from pipeline.llm_client import OpenAIClient
 from pipeline.logs import log_processed, setup_logging
+from pipeline.openai_api import LLMUnavailable
 from pipeline.redis_cache import AnswerCache, DailyCallCounter, make_redis
 from pipeline.routing import fallback_to_baseline, llm_result, review_message
 from pipeline.schemas import ClassifiedEvent, LLMOutput, NeedsLLMMessage, ResultRecord
