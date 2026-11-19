@@ -10,7 +10,10 @@ import numpy as np
 from sklearn.pipeline import Pipeline
 
 from pipeline.classifiers.base import Prediction
-from pipeline.schemas import BaselineGuess
+from pipeline.schemas import BaselineGuess, ProductIssuePair
+
+# How many of the best allowed pairs each guess carries
+TOP_PAIRS = 5
 
 
 class BaselineClassifier:
@@ -88,12 +91,12 @@ class BaselineClassifier:
 
         # One row per narrative, one column per allowed pair
         pair_scores = product_probs[:, self.pair_products] * issue_probs[:, self.pair_issues]
-        best_pairs = pair_scores.argmax(axis=1)
+        ranked_pairs = np.argsort(-pair_scores, axis=1)[:, :TOP_PAIRS]
 
         guesses = []
-        for row, best in enumerate(best_pairs):
-            product_index = self.pair_products[best]
-            issue_index = self.pair_issues[best]
+        for row, top in enumerate(ranked_pairs):
+            product_index = self.pair_products[top[0]]
+            issue_index = self.pair_issues[top[0]]
 
             guesses.append(
                 BaselineGuess(
@@ -102,10 +105,17 @@ class BaselineClassifier:
                     issue=self.issue_model.classes_[issue_index],
                     issue_confidence=float(issue_probs[row, issue_index]),
                     model_version=self.version,
+                    top_pairs=[self.pair_name(pair) for pair in top],
                 )
             )
 
         return guesses
+
+    def pair_name(self, pair: int) -> ProductIssuePair:
+        return ProductIssuePair(
+            product=self.product_model.classes_[self.pair_products[pair]],
+            issue=self.issue_model.classes_[self.pair_issues[pair]],
+        )
 
     def is_known_pair(self, guess: BaselineGuess) -> bool:
         """Whether the predicted product and issue were ever seen together in training.

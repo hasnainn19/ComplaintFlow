@@ -74,6 +74,18 @@ def test_needs_llm_message_carries_the_baseline_guess():
     assert NeedsLLMMessage.model_validate_json(message.model_dump_json()) == message
 
 
+def test_a_baseline_guess_without_top_pairs_still_reads():
+    payload = {
+        "product": "Credit card",
+        "product_confidence": 0.54,
+        "issue": "Fees or interest",
+        "issue_confidence": 0.31,
+        "model_version": "baseline-v1",
+    }
+
+    assert BaselineGuess.model_validate(payload).top_pairs == []
+
+
 @pytest.mark.parametrize(
     ("product_confidence", "issue_confidence", "expected"),
     [(0.9, 0.4, 0.6), (0.7, 0.7, 0.7)],

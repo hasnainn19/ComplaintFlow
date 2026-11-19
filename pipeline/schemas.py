@@ -41,6 +41,13 @@ class ComplaintMessage(Message):
     enqueued_at: datetime
 
 
+class ProductIssuePair(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    product: str
+    issue: str
+
+
 class BaselineGuess(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -49,6 +56,9 @@ class BaselineGuess(BaseModel):
     issue: str
     issue_confidence: float = Field(ge=0.0, le=1.0)
     model_version: str
+    # The highest-scoring allowed pairs, best first, so the LLM can choose among them.
+    # Empty in messages sent before this field existed.
+    top_pairs: list[ProductIssuePair] = Field(default_factory=list)
 
     @property
     def confidence(self) -> float:

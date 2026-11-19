@@ -153,3 +153,15 @@ def test_an_issue_allowed_for_no_product_is_never_chosen():
     classifier = classifier_with(product_probs=[0.6, 0.4], issue_probs=[0.2, 0.2, 0.6])
 
     assert classifier.predict("a complaint").issue != "Other"
+
+
+def test_top_pairs_are_the_allowed_pairs_best_first():
+    # Mortgage + Payoff scores 0.315 and Credit card + Fees 0.11; Other is allowed for no product
+    classifier = classifier_with(product_probs=[0.55, 0.45], issue_probs=[0.2, 0.7, 0.1])
+
+    guess = classifier.predict("a complaint")
+
+    assert [(pair.product, pair.issue) for pair in guess.top_pairs] == [
+        ("Mortgage", "Payoff"),
+        ("Credit card", "Fees"),
+    ]
