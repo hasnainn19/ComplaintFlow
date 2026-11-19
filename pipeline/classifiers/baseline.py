@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import joblib
+import numpy as np
 from sklearn.pipeline import Pipeline
 
 from pipeline.classifiers.base import Prediction
@@ -28,6 +29,19 @@ class BaselineClassifier:
         self.allowed_issues = {
             product: set(issues) for product, issues in metadata["allowed_issues_by_product"].items()
         }
+
+        # Every allowed product-issue pair as two parallel lists of model output positions,
+        # so all pairs can be scored at once in predict_batch
+        product_position = {name: i for i, name in enumerate(product_model.classes_)}
+        issue_position = {name: i for i, name in enumerate(issue_model.classes_)}
+        pairs = [
+            (product_position[product], issue_position[issue])
+            for product, issues in self.allowed_issues.items()
+            for issue in issues
+            if product in product_position and issue in issue_position
+        ]
+        self.pair_products = np.array([product for product, _ in pairs])
+        self.pair_issues = np.array([issue for _, issue in pairs])
 
     @classmethod
     def load(cls, model_dir: str | Path) -> BaselineClassifier:
@@ -59,7 +73,12 @@ class BaselineClassifier:
         return self.predict_batch([narrative])[0]
 
     def predict_batch(self, narratives: list[str]) -> list[BaselineGuess]:
-        """Classify many narratives at once, which is much faster than one at a time."""
+        """Classify many narratives at once, which is much faster than one at a time.
+
+        The two models predict independently, so their top answers can form a pair
+        never seen in training. Instead, every allowed pair is scored by product
+        probability times issue probability, and the highest-scoring pair is chosen.
+        """
 
         if not narratives:
             return []
@@ -67,17 +86,21 @@ class BaselineClassifier:
         product_probs = self.product_model.predict_proba(narratives)
         issue_probs = self.issue_model.predict_proba(narratives)
 
+        # One row per narrative, one column per allowed pair
+        pair_scores = product_probs[:, self.pair_products] * issue_probs[:, self.pair_issues]
+        best_pairs = pair_scores.argmax(axis=1)
+
         guesses = []
-        for product_row, issue_row in zip(product_probs, issue_probs):
-            product_index = product_row.argmax()
-            issue_index = issue_row.argmax()
+        for row, best in enumerate(best_pairs):
+            product_index = self.pair_products[best]
+            issue_index = self.pair_issues[best]
 
             guesses.append(
                 BaselineGuess(
                     product=self.product_model.classes_[product_index],
-                    product_confidence=float(product_row[product_index]),
+                    product_confidence=float(product_probs[row, product_index]),
                     issue=self.issue_model.classes_[issue_index],
-                    issue_confidence=float(issue_row[issue_index]),
+                    issue_confidence=float(issue_probs[row, issue_index]),
                     model_version=self.version,
                 )
             )
