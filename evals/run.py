@@ -38,6 +38,7 @@ from pipeline.db import connect, similar_examples
 from pipeline.embeddings import Embedder
 from pipeline.llm_client import OpenAIClient
 from pipeline.openai_api import TEMPORARY_ERRORS, OpenAIUnavailable
+from pipeline.schemas import ProductIssuePair
 
 RESULTS_DIR = Path("evals/results")
 
@@ -114,11 +115,15 @@ def run_llm(
     confidence_threshold: float,
     concurrency: int = 1,
     sleep: Callable[[float], None] = time.sleep,
+    baseline_pairs: dict[str, list[ProductIssuePair]] | None = None,
 ) -> list[dict[str, Any]]:
     """One row per complaint with the LLM's answer, what it cost and how long it took.
 
     Answers below the confidence threshold count as sent to review, as do answers
     still invalid after the classifier's retry; those have no product or issue.
+
+    baseline_pairs holds the baseline's top pairs by complaint ID, offered to the LLM
+    as options as in the LLM worker.
 
     Up to `concurrency` complaints are classified at once. The classifier, its
     OpenAI client and its database connection are shared by the threads.
@@ -128,8 +133,10 @@ def run_llm(
     progress = Progress(total=len(complaints))
 
     def classify_one(complaint: dict[str, Any]) -> dict[str, Any]:
+        pairs = (baseline_pairs or {}).get(str(complaint["complaint_id"]), [])
+
         started = time.perf_counter()
-        answer = answer_with_waits(classifier, complaint, sleep)
+        answer = answer_with_waits(classifier, complaint, sleep, pairs)
         latency_ms = (time.perf_counter() - started) * 1000
 
         progress.tick()
@@ -149,13 +156,18 @@ def run_llm(
 
 
 def answer_with_waits(
-    classifier: LLMClassifier, complaint: dict[str, Any], sleep: Callable[[float], None]
+    classifier: LLMClassifier,
+    complaint: dict[str, Any],
+    sleep: Callable[[float], None],
+    baseline_pairs: list[ProductIssuePair] | None = None,
 ) -> LLMAnswer:
     """The classifier's answer, waiting and trying again after a temporary OpenAI error."""
 
+    baseline_pairs = baseline_pairs or []
+
     for attempt in range(1, MAX_WAITS + 1):
         try:
-            return classifier.answer(complaint["narrative"])
+            return classifier.answer(complaint["narrative"], baseline_pairs)
         except TEMPORARY_ERRORS as error:
             seconds = wait_seconds(error)
             print(
@@ -165,7 +177,7 @@ def answer_with_waits(
             sleep(seconds)
 
     # Last try: if the error has not cleared, it is raised
-    return classifier.answer(complaint["narrative"])
+    return classifier.answer(complaint["narrative"], baseline_pairs)
 
 
 def wait_seconds(error: Exception) -> float:
@@ -328,8 +340,15 @@ def save_result(result: dict[str, Any], results_dir: Path = RESULTS_DIR) -> Path
 
 
 def classify(config: EvalConfig, sample: pd.DataFrame) -> list[dict[str, Any]]:
+    baseline = BaselineClassifier.load(config.baseline_model_dir)
+
     if config.approach == "baseline":
-        return run_baseline(sample, BaselineClassifier.load(config.baseline_model_dir))
+        return run_baseline(sample, baseline)
+
+    guesses = baseline.predict_batch(sample["narrative"].tolist())
+    baseline_pairs = {
+        str(complaint_id): guess.top_pairs for complaint_id, guess in zip(sample["complaint_id"], guesses)
+    }
 
     settings = get_settings()
     api_key = settings.llm_api_key.get_secret_value() if settings.llm_api_key else None
@@ -342,7 +361,13 @@ def classify(config: EvalConfig, sample: pd.DataFrame) -> list[dict[str, Any]]:
             allowed_issues=load_allowed_issues(config.baseline_model_dir),
         )
 
-        return run_llm(sample, classifier, config.llm_confidence_threshold, config.concurrency)
+        return run_llm(
+            sample,
+            classifier,
+            config.llm_confidence_threshold,
+            config.concurrency,
+            baseline_pairs=baseline_pairs,
+        )
 
 
 def main() -> None:

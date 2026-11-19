@@ -1,4 +1,4 @@
-# The LLM answers every complaint, with the most similar training examples in the prompt
+# The LLM answers every complaint, choosing among the baseline's top pairs and the labels of the most similar training examples
 name: llm
 approach: llm
 sample_file: data/processed/eval_sample_1000.parquet

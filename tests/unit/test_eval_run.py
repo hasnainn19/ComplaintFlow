@@ -15,7 +15,7 @@ from evals import run
 from evals.config import EvalConfig
 from pipeline.classifiers.llm import LLMAnswer
 from pipeline.openai_api import OpenAIUnavailable
-from pipeline.schemas import BaselineGuess, LLMClassification
+from pipeline.schemas import BaselineGuess, LLMClassification, ProductIssuePair
 
 SAMPLE = pd.DataFrame(
     {
@@ -128,8 +128,10 @@ class FakeLLMClassifier:
 
     def __init__(self, *answers):
         self.answers = list(answers)
+        self.baseline_pairs = []
 
-    def answer(self, narrative):
+    def answer(self, narrative, baseline_pairs=()):
+        self.baseline_pairs.append(list(baseline_pairs))
         answer = self.answers.pop(0)
         if isinstance(answer, Exception):
             raise answer
@@ -151,6 +153,16 @@ def test_llm_rows_record_the_answer_and_why_any_went_to_review():
     assert (invalid["status"], invalid["review_reason"]) == ("needs_review", "invalid_output")
     assert (invalid["product"], invalid["issue"]) == (None, None)
     assert invalid["error"] == "unknown product: 'Pet insurance'"
+
+
+def test_each_complaint_gets_its_own_baseline_pairs():
+    pairs = {"3": [ProductIssuePair(product="Credit card", issue="Fees or interest")]}
+    classifier = FakeLLMClassifier(llm_answer(0.9), llm_answer(0.9), llm_answer(0.9))
+
+    run.run_llm(SAMPLE, classifier, confidence_threshold=0.60, baseline_pairs=pairs)
+
+    # Complaint 3 comes first in the sample; complaints 1 and 2 have no pairs
+    assert classifier.baseline_pairs == [pairs["3"], [], []]
 
 
 def test_score_counts_an_invalid_answer_as_wrong_and_breaks_down_review_reasons():
@@ -221,7 +233,7 @@ class ByTextLLMClassifier:
         self.calls = 0
         self.lock = threading.Lock()
 
-    def answer(self, narrative):
+    def answer(self, narrative, baseline_pairs=()):
         with self.lock:
             self.calls += 1
 
