@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any, Literal
 
 from pipeline.classifiers.llm import LLMAnswer
@@ -21,14 +22,24 @@ from pipeline.urgency import keyword_urgency
 DISAGREEMENT_CONFIDENCE = 0.60
 
 
-def baseline_is_confident(guess: BaselineGuess, known_pair: bool, threshold: float) -> bool:
-    """Trust the baseline only if both predictions clear the threshold and the pair was seen in training."""
+def baseline_confidence(guess: BaselineGuess) -> float:
+    """One confidence for the baseline's whole answer: the geometric mean of its product and issue confidence.
 
-    return (
-        known_pair
-        and guess.product_confidence >= threshold
-        and guess.issue_confidence >= threshold
-    )
+    Both parts count, so a shaky product lowers it as much as a shaky issue, and a
+    very sure part can make up for a less sure one. It equals the two confidences
+    when they are the same, so it reads like a confidence.
+    """
+
+    return math.sqrt(guess.product_confidence * guess.issue_confidence)
+
+
+def baseline_is_confident(guess: BaselineGuess, known_pair: bool, threshold: float) -> bool:
+    """Trust the baseline only if its confidence clears the threshold and the pair was seen in training.
+
+    The baseline only chooses pairs seen in training, so known_pair is a safety check that should not fail.
+    """
+
+    return known_pair and baseline_confidence(guess) >= threshold
 
 
 def route(

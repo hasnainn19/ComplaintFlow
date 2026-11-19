@@ -8,6 +8,7 @@ import pytest
 
 from pipeline.classifiers.llm import LLMAnswer
 from pipeline.routing import (
+    baseline_confidence,
     baseline_is_confident,
     fallback_to_baseline,
     llm_result,
@@ -42,20 +43,26 @@ def make_guess(product_confidence: float, issue_confidence: float, product: str 
     )
 
 
+def test_baseline_confidence_is_the_geometric_mean():
+    assert baseline_confidence(make_guess(0.9, 0.4)) == pytest.approx(0.6)
+    assert baseline_confidence(make_guess(0.7, 0.7)) == pytest.approx(0.7)
+
+
 @pytest.mark.parametrize(
     ("product_confidence", "issue_confidence", "known_pair", "expected"),
     [
-        (0.95, 0.90, True, True),
-        (0.80, 0.80, True, True),  # the threshold itself counts as confident
-        (0.95, 0.56, True, False),  # weak issue
-        (0.60, 0.95, True, False),  # weak product
-        (0.95, 0.90, False, False),  # pair never seen in training
+        (0.90, 0.90, True, True),
+        (0.40, 0.40, True, True),  # the threshold itself counts as confident
+        (0.80, 0.20, True, True),  # a very sure product makes up for a less sure issue
+        (0.30, 0.25, True, False),  # both shaky
+        (0.95, 0.10, True, False),  # issue too weak for the product to make up for
+        (0.90, 0.90, False, False),  # pair never seen in training
     ],
 )
 def test_baseline_is_confident(product_confidence, issue_confidence, known_pair, expected):
     guess = make_guess(product_confidence, issue_confidence)
 
-    assert baseline_is_confident(guess, known_pair, threshold=0.80) is expected
+    assert baseline_is_confident(guess, known_pair, threshold=0.40) is expected
 
 
 def test_confident_guess_becomes_a_baseline_result():

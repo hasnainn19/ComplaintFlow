@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from pipeline.routing import baseline_is_confident, review_reason_for
+from pipeline.routing import baseline_confidence, baseline_is_confident, review_reason_for
 from pipeline.schemas import BaselineGuess, LLMOutput
 
 
@@ -64,7 +64,7 @@ def hybrid_row(
         "complaint_id": baseline["complaint_id"],
         "true_product": baseline["true_product"],
         "true_issue": baseline["true_issue"],
-        "baseline_confidence": min(guess.product_confidence, guess.issue_confidence),
+        "baseline_confidence": baseline_confidence(guess),
         "llm_confidence": None,
     }
 
