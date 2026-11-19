@@ -88,7 +88,7 @@ def test_baseline_is_a_classifier(classifier):
     assert isinstance(classifier, Classifier)
 
 
-def test_classify_matches_predict_with_the_lower_confidence(classifier):
+def test_classify_matches_predict_with_the_combined_confidence(classifier):
     narrative = "annual fee charged twice on my card"
     guess = classifier.predict(narrative)
 
@@ -96,7 +96,7 @@ def test_classify_matches_predict_with_the_lower_confidence(classifier):
 
     assert prediction.product == guess.product
     assert prediction.issue == guess.issue
-    assert prediction.confidence == min(guess.product_confidence, guess.issue_confidence)
+    assert prediction.confidence == guess.confidence
     assert prediction.model == "baseline-v1"
     assert prediction.urgency is None
     assert prediction.cost_usd == 0.0

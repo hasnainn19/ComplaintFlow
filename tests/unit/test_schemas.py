@@ -74,6 +74,22 @@ def test_needs_llm_message_carries_the_baseline_guess():
     assert NeedsLLMMessage.model_validate_json(message.model_dump_json()) == message
 
 
+@pytest.mark.parametrize(
+    ("product_confidence", "issue_confidence", "expected"),
+    [(0.9, 0.4, 0.6), (0.7, 0.7, 0.7)],
+)
+def test_baseline_confidence_is_the_geometric_mean(product_confidence, issue_confidence, expected):
+    guess = BaselineGuess(
+        product="Credit card",
+        product_confidence=product_confidence,
+        issue="Fees or interest",
+        issue_confidence=issue_confidence,
+        model_version="baseline-v1",
+    )
+
+    assert guess.confidence == pytest.approx(expected)
+
+
 def test_confidence_must_be_between_zero_and_one():
     with pytest.raises(ValidationError):
         BaselineGuess(

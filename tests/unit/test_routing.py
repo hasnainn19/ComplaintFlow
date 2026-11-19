@@ -8,7 +8,6 @@ import pytest
 
 from pipeline.classifiers.llm import LLMAnswer
 from pipeline.routing import (
-    baseline_confidence,
     baseline_is_confident,
     fallback_to_baseline,
     llm_result,
@@ -41,11 +40,6 @@ def make_guess(product_confidence: float, issue_confidence: float, product: str 
         issue_confidence=issue_confidence,
         model_version="baseline-v1",
     )
-
-
-def test_baseline_confidence_is_the_geometric_mean():
-    assert baseline_confidence(make_guess(0.9, 0.4)) == pytest.approx(0.6)
-    assert baseline_confidence(make_guess(0.7, 0.7)) == pytest.approx(0.7)
 
 
 @pytest.mark.parametrize(

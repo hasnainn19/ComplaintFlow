@@ -56,8 +56,8 @@ class BaselineClassifier:
     def classify(self, narrative: str) -> Prediction:
         """The baseline's answer in the shape shared by all classifiers.
 
-        Its confidence is the lower of the product and issue confidence, since both
-        must be right. The baseline gives no urgency and costs nothing to run.
+        Its confidence is the guess's combined confidence, the same one routing uses.
+        The baseline gives no urgency and costs nothing to run.
         """
 
         guess = self.predict(narrative)
@@ -65,7 +65,7 @@ class BaselineClassifier:
         return Prediction(
             product=guess.product,
             issue=guess.issue,
-            confidence=min(guess.product_confidence, guess.issue_confidence),
+            confidence=guess.confidence,
             model=guess.model_version,
         )
 

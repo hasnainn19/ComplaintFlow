@@ -6,6 +6,7 @@ instead of silently misread.
 
 from __future__ import annotations
 
+import math
 from datetime import date, datetime
 from typing import Any, Literal
 
@@ -48,6 +49,17 @@ class BaselineGuess(BaseModel):
     issue: str
     issue_confidence: float = Field(ge=0.0, le=1.0)
     model_version: str
+
+    @property
+    def confidence(self) -> float:
+        """One confidence for the whole answer: the geometric mean of the product and issue confidence.
+
+        Both parts count, so a shaky product lowers it as much as a shaky issue, and a
+        very sure part can make up for a less sure one. It equals the two confidences
+        when they are the same, so it reads like a confidence.
+        """
+
+        return math.sqrt(self.product_confidence * self.issue_confidence)
 
 
 class LLMOutput(BaseModel):
