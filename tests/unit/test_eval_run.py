@@ -173,4 +173,34 @@ def test_temporary_error_waits_and_tries_again():
     rows = run.run_llm(SAMPLE, classifier, confidence_threshold=0.60, sleep=waits.append)
 
     assert len(rows) == 3
-    assert waits == [run.WAIT_SECONDS]
+    assert waits == [run.RETRY_WAIT_SECONDS]
+
+
+def rate_limit_error(headers: dict[str, str]) -> openai.RateLimitError:
+    request = httpx2.Request("POST", "https://api.openai.com/v1/responses")
+    response = httpx2.Response(429, request=request, headers=headers)
+
+    return openai.RateLimitError("Rate limit reached", response=response, body=None)
+
+
+@pytest.mark.parametrize(
+    ("headers", "expected"),
+    [
+        ({"retry-after": "1.5"}, 2.5),  # OpenAI's suggestion plus one second
+        ({"retry-after-ms": "3000"}, 4.0),
+        ({"retry-after": "45"}, run.RATE_LIMIT_WAIT_SECONDS),  # never longer than the maximum
+        ({}, run.RATE_LIMIT_WAIT_SECONDS),  # no suggestion
+        ({"retry-after": "soon"}, run.RATE_LIMIT_WAIT_SECONDS),  # a suggestion that cannot be read
+    ],
+)
+def test_rate_limit_waits_as_long_as_openai_suggests_up_to_the_maximum(headers, expected):
+    assert run.wait_seconds(rate_limit_error(headers)) == expected
+
+
+def test_timeout_and_server_error_wait_briefly():
+    request = httpx2.Request("POST", "https://api.openai.com/v1/responses")
+    response = httpx2.Response(500, request=request)
+    server_error = openai.InternalServerError("error", response=response, body=None)
+
+    assert run.wait_seconds(openai.APITimeoutError(request=request)) == run.RETRY_WAIT_SECONDS
+    assert run.wait_seconds(server_error) == run.RETRY_WAIT_SECONDS

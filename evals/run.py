@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import openai
 import pandas as pd
 
 from evals import metrics
@@ -39,8 +40,14 @@ RESULTS_DIR = Path("evals/results")
 # Stands in for the product and issue of a complaint with no valid answer, so it scores as wrong
 NO_ANSWER = "(no answer)"
 
-# A complaint that hits a temporary OpenAI error waits and tries again, up to MAX_WAITS times
-WAIT_SECONDS = 20
+# Normal replies take 1 to 3 seconds, so a request with no reply after this is treated as stuck
+REQUEST_TIMEOUT_SECONDS = 15
+
+# A complaint that hits a temporary OpenAI error waits and tries again, up to MAX_WAITS times.
+# A rate limit waits as long as OpenAI suggests, at most RATE_LIMIT_WAIT_SECONDS; a timeout,
+# dropped connection or server error usually clears at once, so it waits only briefly.
+RATE_LIMIT_WAIT_SECONDS = 20
+RETRY_WAIT_SECONDS = 2
 MAX_WAITS = 10
 
 PROGRESS_EVERY = 50
@@ -117,11 +124,41 @@ def answer_with_waits(
         try:
             return classifier.answer(narrative)
         except TEMPORARY_ERRORS as error:
-            print(f"  {type(error).__name__}, waiting {WAIT_SECONDS}s")
-            sleep(WAIT_SECONDS)
+            seconds = wait_seconds(error)
+            print(f"  {type(error).__name__}, waiting {seconds:.1f}s")
+            sleep(seconds)
 
     # Last try: if the error has not cleared, it is raised
     return classifier.answer(narrative)
+
+
+def wait_seconds(error: Exception) -> float:
+    """How long to wait before trying again after this temporary error."""
+
+    if not isinstance(error, openai.RateLimitError):
+        return RETRY_WAIT_SECONDS
+
+    # OpenAI says how long until enough of the per-minute limit frees up; one extra
+    # second keeps the retry from arriving a moment too early
+    suggested = suggested_wait(error)
+    if suggested is None:
+        return RATE_LIMIT_WAIT_SECONDS
+
+    return min(suggested + 1, RATE_LIMIT_WAIT_SECONDS)
+
+
+def suggested_wait(error: openai.RateLimitError) -> float | None:
+    """The wait in seconds from the reply's retry-after headers, or None if there is none."""
+
+    headers = error.response.headers
+
+    for header, divisor in (("retry-after-ms", 1000), ("retry-after", 1)):
+        try:
+            return float(headers[header]) / divisor
+        except (KeyError, ValueError):
+            continue
+
+    return None
 
 
 def llm_row(
@@ -220,8 +257,8 @@ def classify(config: EvalConfig, sample: pd.DataFrame) -> list[dict[str, Any]]:
 
     with connect(settings) as conn:
         classifier = LLMClassifier(
-            client=OpenAIClient(api_key, config.llm_model),
-            embedder=Embedder(api_key),
+            client=OpenAIClient(api_key, config.llm_model, timeout=REQUEST_TIMEOUT_SECONDS),
+            embedder=Embedder(api_key, timeout=REQUEST_TIMEOUT_SECONDS),
             find_similar=lambda embedding: similar_examples(conn, embedding, config.few_shot_k),
             allowed_issues=load_allowed_issues(config.baseline_model_dir),
         )
