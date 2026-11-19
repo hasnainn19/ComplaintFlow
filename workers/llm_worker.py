@@ -48,6 +48,10 @@ from workers.common import reconnect, schedule_retry
 
 GROUP_ID = "llm-worker"
 
+# Normal replies take 1 to 3 seconds; a request with no reply after this is abandoned
+# and the complaint goes through the retry topic, so a stuck request holds up the worker less
+REQUEST_TIMEOUT_SECONDS = 15
+
 # Where a message went: a final LLM answer, review, the baseline's answer in review, an
 # answer already saved by an earlier attempt, or the dead-letter topic.
 # The loop adds "retry" when handle() raises.
@@ -153,8 +157,8 @@ def run(settings: Settings | None = None) -> None:
     redis = make_redis(settings)
 
     classifier = LLMClassifier(
-        client=OpenAIClient(api_key, settings.llm_model),
-        embedder=Embedder(api_key),
+        client=OpenAIClient(api_key, settings.llm_model, timeout=REQUEST_TIMEOUT_SECONDS),
+        embedder=Embedder(api_key, timeout=REQUEST_TIMEOUT_SECONDS),
         # Reads conn when called, so it uses the replacement after a reconnect
         find_similar=lambda embedding: similar_examples(conn, embedding, settings.few_shot_k),
         allowed_issues=load_allowed_issues(settings.baseline_model_dir),
