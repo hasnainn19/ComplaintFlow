@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 
 import httpx2
 import openai
@@ -12,6 +14,7 @@ import pytest
 from evals import run
 from evals.config import EvalConfig
 from pipeline.classifiers.llm import LLMAnswer
+from pipeline.openai_api import OpenAIUnavailable
 from pipeline.schemas import BaselineGuess, LLMClassification
 
 SAMPLE = pd.DataFrame(
@@ -204,3 +207,76 @@ def test_timeout_and_server_error_wait_briefly():
 
     assert run.wait_seconds(openai.APITimeoutError(request=request)) == run.RETRY_WAIT_SECONDS
     assert run.wait_seconds(server_error) == run.RETRY_WAIT_SECONDS
+
+
+class ByTextLLMClassifier:
+    """Answers from the complaint text, so the answers do not depend on which thread asks first.
+
+    Raises the given error for any complaint whose text contains `fail_on`.
+    """
+
+    def __init__(self, fail_on: str | None = None, error: Exception | None = None):
+        self.fail_on = fail_on
+        self.error = error
+        self.calls = 0
+        self.lock = threading.Lock()
+
+    def answer(self, narrative):
+        with self.lock:
+            self.calls += 1
+
+        # A short pause, like a real call, so threads overlap as they would in a run
+        time.sleep(0.005)
+
+        if self.fail_on and self.fail_on in narrative:
+            raise self.error
+
+        return llm_answer(0.9 if "card" in narrative or "fee" in narrative else 0.4)
+
+
+def big_sample(count: int) -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "complaint_id": list(range(count)),
+            "narrative": [f"card fee complaint {i}" for i in range(count)],
+            "product": "Credit card",
+            "issue": "Fees or interest",
+        }
+    )
+
+
+def test_concurrent_run_gives_every_complaint_its_row_in_order():
+    rows = run.run_llm(big_sample(40), ByTextLLMClassifier(), confidence_threshold=0.60, concurrency=5)
+
+    assert [row["complaint_id"] for row in rows] == [str(i) for i in range(40)]
+    assert all(row["status"] == "done" for row in rows)
+
+
+def test_unavailable_openai_stops_a_concurrent_run():
+    classifier = ByTextLLMClassifier(fail_on="complaint 3", error=OpenAIUnavailable("No LLM API key is set"))
+
+    with pytest.raises(OpenAIUnavailable):
+        run.run_llm(big_sample(200), classifier, confidence_threshold=0.60, concurrency=2)
+
+    # Complaints queued behind the failure are dropped rather than all classified
+    assert classifier.calls < 200
+
+
+def test_progress_counts_every_complaint_once(capsys):
+    run.run_llm(big_sample(100), ByTextLLMClassifier(), confidence_threshold=0.60, concurrency=4)
+
+    printed = capsys.readouterr().out
+    assert "classified 50 of 100" in printed
+    assert "classified 100 of 100" in printed
+
+
+def test_wait_line_names_the_complaint_and_the_attempt(capsys):
+    timeout = openai.APITimeoutError(request=httpx2.Request("POST", "https://api.openai.com/v1/responses"))
+    classifier = FakeLLMClassifier(timeout, timeout, llm_answer(0.9))
+    complaint = {"complaint_id": "8123456", "narrative": "card fee"}
+
+    run.answer_with_waits(classifier, complaint, sleep=lambda seconds: None)
+
+    printed = capsys.readouterr().out
+    assert "8123456: APITimeoutError (attempt 1 of 10), waiting 2.0s" in printed
+    assert "8123456: APITimeoutError (attempt 2 of 10), waiting 2.0s" in printed

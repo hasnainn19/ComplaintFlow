@@ -5,4 +5,5 @@ sample_file: data/processed/eval_sample_1000.parquet
 baseline_model_dir: models/baseline/v1
 llm_model: gpt-6-luna
 few_shot_k: 5
+concurrency: 5
 llm_confidence_threshold: 0.60

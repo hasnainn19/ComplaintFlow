@@ -16,8 +16,10 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
+import threading
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -89,47 +91,79 @@ def run_baseline(sample: pd.DataFrame, classifier: BaselineClassifier) -> list[d
     return rows
 
 
+class Progress:
+    """Counts finished complaints across threads and prints every PROGRESS_EVERY."""
+
+    def __init__(self, total: int):
+        self.total = total
+        self.done = 0
+        self.lock = threading.Lock()
+
+    def tick(self) -> None:
+        with self.lock:
+            self.done += 1
+            if self.done % PROGRESS_EVERY == 0:
+                print(f"  classified {self.done:,} of {self.total:,}")
+
+
 def run_llm(
     sample: pd.DataFrame,
     classifier: LLMClassifier,
     confidence_threshold: float,
+    concurrency: int = 1,
     sleep: Callable[[float], None] = time.sleep,
 ) -> list[dict[str, Any]]:
     """One row per complaint with the LLM's answer, what it cost and how long it took.
 
     Answers below the confidence threshold count as sent to review, as do answers
     still invalid after the classifier's retry; those have no product or issue.
+
+    Up to `concurrency` complaints are classified at once. The classifier, its
+    OpenAI client and its database connection are shared by the threads.
     """
 
-    rows = []
-    for number, complaint in enumerate(sample.to_dict("records"), start=1):
+    complaints = sample.to_dict("records")
+    progress = Progress(total=len(complaints))
+
+    def classify_one(complaint: dict[str, Any]) -> dict[str, Any]:
         started = time.perf_counter()
-        answer = answer_with_waits(classifier, complaint["narrative"], sleep)
+        answer = answer_with_waits(classifier, complaint, sleep)
         latency_ms = (time.perf_counter() - started) * 1000
 
-        rows.append(llm_row(complaint, answer, confidence_threshold, latency_ms))
+        progress.tick()
 
-        if number % PROGRESS_EVERY == 0:
-            print(f"  classified {number:,} of {len(sample):,}")
+        return llm_row(complaint, answer, confidence_threshold, latency_ms)
 
-    return rows
+    pool = ThreadPoolExecutor(max_workers=concurrency)
+    try:
+        # map returns the rows in the same order as the complaints
+        return list(pool.map(classify_one, complaints))
+    except OpenAIUnavailable:
+        # The complaints not yet started would fail the same way, so they are dropped
+        pool.shutdown(wait=True, cancel_futures=True)
+        raise
+    finally:
+        pool.shutdown(wait=True)
 
 
 def answer_with_waits(
-    classifier: LLMClassifier, narrative: str, sleep: Callable[[float], None]
+    classifier: LLMClassifier, complaint: dict[str, Any], sleep: Callable[[float], None]
 ) -> LLMAnswer:
     """The classifier's answer, waiting and trying again after a temporary OpenAI error."""
 
-    for _ in range(MAX_WAITS):
+    for attempt in range(1, MAX_WAITS + 1):
         try:
-            return classifier.answer(narrative)
+            return classifier.answer(complaint["narrative"])
         except TEMPORARY_ERRORS as error:
             seconds = wait_seconds(error)
-            print(f"  {type(error).__name__}, waiting {seconds:.1f}s")
+            print(
+                f"  {complaint['complaint_id']}: {type(error).__name__} "
+                f"(attempt {attempt} of {MAX_WAITS}), waiting {seconds:.1f}s"
+            )
             sleep(seconds)
 
     # Last try: if the error has not cleared, it is raised
-    return classifier.answer(narrative)
+    return classifier.answer(complaint["narrative"])
 
 
 def wait_seconds(error: Exception) -> float:
@@ -263,7 +297,7 @@ def classify(config: EvalConfig, sample: pd.DataFrame) -> list[dict[str, Any]]:
             allowed_issues=load_allowed_issues(config.baseline_model_dir),
         )
 
-        return run_llm(sample, classifier, config.llm_confidence_threshold)
+        return run_llm(sample, classifier, config.llm_confidence_threshold, config.concurrency)
 
 
 def main() -> None:

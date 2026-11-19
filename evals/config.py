@@ -26,6 +26,8 @@ class EvalConfig(BaseModel):
     # llm
     llm_model: str | None = None
     few_shot_k: int = Field(default=5, gt=0)
+    # How many complaints are classified at once; each spends most of its time waiting on OpenAI
+    concurrency: int = Field(default=1, gt=0)
 
     # hybrid: the config names of the runs to join; the latest run of each is used
     baseline_source: str | None = None
