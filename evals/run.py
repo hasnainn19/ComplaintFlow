@@ -3,8 +3,10 @@
 Usage (from the project root):
     uv run python -m evals.run --config evals/configs/baseline.yaml
     uv run python -m evals.run --config evals/configs/llm.yaml --limit 20
+    uv run python -m evals.run --config evals/configs/hybrid.yaml
 
 LLM runs need Postgres running with the training examples loaded, and LLM_API_KEY set.
+Hybrid runs make no calls: they combine the latest saved baseline and LLM runs.
 
 Classifies a fixed sample of held-out complaints, scores the answers against the
 true CFPB labels, and saves one JSON file in evals/results/: the config, the git
@@ -27,7 +29,7 @@ from typing import Any
 import openai
 import pandas as pd
 
-from evals import metrics
+from evals import hybrid, metrics
 from evals.config import EvalConfig, load_config
 from pipeline.classifiers.baseline import BaselineClassifier
 from pipeline.classifiers.llm import LLMAnswer, LLMClassifier, load_allowed_issues
@@ -257,8 +259,12 @@ def git_commit() -> dict[str, Any]:
     return {"commit": commit or None, "uncommitted_changes": bool(changes.strip())}
 
 
-def build_result(config: EvalConfig, rows: list[dict[str, Any]]) -> dict[str, Any]:
-    return {
+def build_result(
+    config: EvalConfig, rows: list[dict[str, Any]], sources: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """The saved form of a run. `sources` names the saved runs a hybrid result was built from."""
+
+    result = {
         "name": config.name,
         "approach": config.approach,
         "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -268,6 +274,45 @@ def build_result(config: EvalConfig, rows: list[dict[str, Any]]) -> dict[str, An
         "metrics": score(rows),
         "rows": sorted(rows, key=lambda row: row["complaint_id"]),
     }
+    if sources:
+        result["sources"] = sources
+
+    return result
+
+
+def latest_result(name: str, results_dir: Path = RESULTS_DIR) -> Path:
+    """The newest saved run of the named config; the time in each file name sorts in order."""
+
+    paths = sorted(results_dir.glob(f"{name}-*.json"))
+    if not paths:
+        raise FileNotFoundError(f"No saved run of {name!r} in {results_dir}")
+
+    return paths[-1]
+
+
+def run_hybrid(
+    config: EvalConfig, results_dir: Path = RESULTS_DIR
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """The hybrid rows, and a record of the two saved runs they came from."""
+
+    sources = {}
+    rows_by_source = {}
+    for role, name in (("baseline", config.baseline_source), ("llm", config.llm_source)):
+        path = latest_result(name, results_dir)
+        saved = json.loads(path.read_text())
+
+        sources[role] = {"file": path.name, "git": saved["git"]}
+        rows_by_source[role] = saved["rows"]
+
+    rows = hybrid.combine(
+        rows_by_source["baseline"],
+        rows_by_source["llm"],
+        load_allowed_issues(config.baseline_model_dir),
+        config.baseline_threshold,
+        config.llm_confidence_threshold,
+    )
+
+    return rows, sources
 
 
 def save_result(result: dict[str, Any], results_dir: Path = RESULTS_DIR) -> Path:
@@ -312,19 +357,22 @@ def main() -> None:
     if args.limit:
         config = config.model_copy(update={"limit": args.limit})
 
+    sources = None
+
     if config.approach == "hybrid":
-        raise SystemExit("hybrid runs are not supported yet")
+        rows, sources = run_hybrid(config)
+        print(f"Combined {sources['baseline']['file']} and {sources['llm']['file']}")
+    else:
+        sample = load_sample(config)
+        print(f"Running {config.name} on {len(sample):,} complaints...")
 
-    sample = load_sample(config)
-    print(f"Running {config.name} on {len(sample):,} complaints...")
+        try:
+            rows = classify(config, sample)
+        except OpenAIUnavailable as error:
+            # Saving a run of unanswered complaints would measure the account, not the LLM
+            raise SystemExit(f"Stopped, nothing saved: {error}") from error
 
-    try:
-        rows = classify(config, sample)
-    except OpenAIUnavailable as error:
-        # Saving a run of unanswered complaints would measure the account, not the LLM
-        raise SystemExit(f"Stopped, nothing saved: {error}") from error
-
-    result = build_result(config, rows)
+    result = build_result(config, rows, sources)
     path = save_result(result)
 
     scores = result["metrics"]

@@ -280,3 +280,36 @@ def test_wait_line_names_the_complaint_and_the_attempt(capsys):
     printed = capsys.readouterr().out
     assert "8123456: APITimeoutError (attempt 1 of 10), waiting 2.0s" in printed
     assert "8123456: APITimeoutError (attempt 2 of 10), waiting 2.0s" in printed
+
+
+def test_latest_result_is_the_newest_file_of_that_config(tmp_path):
+    names = ["llm-2026-11-18T01-00-00Z.json", "llm-2026-11-19T01-00-00Z.json", "baseline-2026-12-01T01-00-00Z.json"]
+    for name in names:
+        (tmp_path / name).write_text("{}")
+
+    assert run.latest_result("llm", tmp_path).name == "llm-2026-11-19T01-00-00Z.json"
+
+
+def test_latest_result_without_any_saved_run_is_an_error(tmp_path):
+    with pytest.raises(FileNotFoundError, match="No saved run of 'llm'"):
+        run.latest_result("llm", tmp_path)
+
+
+def test_hybrid_run_combines_the_saved_runs_and_records_where_they_came_from(tmp_path, monkeypatch):
+    monkeypatch.setattr(run, "git_commit", lambda: {"commit": "abc123", "uncommitted_changes": False})
+    monkeypatch.setattr(run, "load_allowed_issues", lambda model_dir: ALLOWED_ISSUES)
+
+    baseline = run.build_result(CONFIG, run.run_baseline(SAMPLE, FakeClassifier()))
+    run.save_result(baseline, tmp_path)
+    llm_config = EvalConfig(name="llm", approach="llm", sample_file="unused.parquet", llm_model="gpt-6-luna")
+    classifier = FakeLLMClassifier(llm_answer(0.9), llm_answer(0.9), llm_answer(0.9))
+    run.save_result(run.build_result(llm_config, run.run_llm(SAMPLE, classifier, 0.60)), tmp_path)
+
+    hybrid_config = EvalConfig(name="hybrid", approach="hybrid", baseline_source="baseline", llm_source="llm")
+    rows, sources = run.run_hybrid(hybrid_config, tmp_path)
+
+    # The fake baseline's issue confidence of 0.6 is below 0.80, so every complaint went to the LLM
+    assert [row["source"] for row in rows] == ["llm", "llm", "llm"]
+    assert sources["baseline"]["file"].startswith("baseline-")
+    assert sources["llm"]["git"]["commit"] == "abc123"
+
