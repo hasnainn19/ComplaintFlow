@@ -17,6 +17,7 @@ from pipeline.schemas import (
     FailedMessage,
     LLMClassification,
     NeedsLLMMessage,
+    ProductIssuePair,
     ReviewMessage,
 )
 from workers import llm_worker as worker
@@ -24,6 +25,12 @@ from workers import llm_worker as worker
 ALLOWED_ISSUES = {"Credit card": ["Fees or interest"], "Mortgage": ["Payoff"]}
 
 SETTINGS = Settings(_env_file=None, llm_daily_cap=500, llm_confidence_threshold=0.60)
+
+
+TOP_PAIRS = [
+    ProductIssuePair(product="Credit card", issue="Fees or interest"),
+    ProductIssuePair(product="Mortgage", issue="Payoff"),
+]
 
 
 def make_needs(baseline_product: str = "Credit card", baseline_confidence: float = 0.70) -> NeedsLLMMessage:
@@ -38,6 +45,7 @@ def make_needs(baseline_product: str = "Credit card", baseline_confidence: float
             issue="Fees or interest" if baseline_product == "Credit card" else "Payoff",
             issue_confidence=0.40,
             model_version="baseline-v1",
+            top_pairs=TOP_PAIRS,
         ),
     )
 
@@ -109,9 +117,11 @@ class FakeClassifier:
         self._answer = answer
         self.error = error
         self.calls = 0
+        self.baseline_pairs = None
 
-    def answer(self, narrative):
+    def answer(self, narrative, baseline_pairs=()):
         self.calls += 1
+        self.baseline_pairs = list(baseline_pairs)
         if self.error:
             raise self.error
 
@@ -182,6 +192,14 @@ def test_confident_answer_is_saved_cached_counted_and_announced(db):
     assert counter.calls == 1
     assert producer.topics() == ["complaints.classified"]
     assert ClassifiedEvent.model_validate_json(producer.last("complaints.classified")).result == result
+
+
+def test_the_baselines_top_pairs_are_passed_to_the_classifier(db):
+    classifier = FakeClassifier(make_answer(make_classification()))
+
+    run_handle(classifier, FakeProducer())
+
+    assert classifier.baseline_pairs == TOP_PAIRS
 
 
 def test_unsure_answer_is_saved_and_sent_to_review(db):

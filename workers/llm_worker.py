@@ -126,7 +126,7 @@ def decide(
         return llm_result(needs, answer, settings.llm_confidence_threshold), cached
 
     try:
-        answer = classifier.answer(needs.narrative)
+        answer = classifier.answer(needs.narrative, needs.baseline.top_pairs)
     except OpenAIUnavailable as error:
         log.warning("LLM unavailable, saving the baseline answer: %s", error)
         return fallback_to_baseline(needs, "llm_unavailable"), None
