@@ -305,7 +305,9 @@ def test_hybrid_run_combines_the_saved_runs_and_records_where_they_came_from(tmp
     classifier = FakeLLMClassifier(llm_answer(0.9), llm_answer(0.9), llm_answer(0.9))
     run.save_result(run.build_result(llm_config, run.run_llm(SAMPLE, classifier, 0.60)), tmp_path)
 
-    hybrid_config = EvalConfig(name="hybrid", approach="hybrid", baseline_source="baseline", llm_source="llm")
+    hybrid_config = EvalConfig(
+        name="hybrid", approach="hybrid", baseline_source="baseline", llm_source="llm", baseline_threshold=0.80
+    )
     rows, sources = run.run_hybrid(hybrid_config, tmp_path)
 
     # The fake baseline's issue confidence of 0.6 is below 0.80, so every complaint went to the LLM

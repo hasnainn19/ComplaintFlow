@@ -4,5 +4,5 @@ name: hybrid
 approach: hybrid
 baseline_source: baseline
 llm_source: llm
-baseline_threshold: 0.80
-llm_confidence_threshold: 0.60
+baseline_threshold: 0.20
+llm_confidence_threshold: 0.80

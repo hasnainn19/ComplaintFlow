@@ -2,6 +2,12 @@
 
 Every change to a "starting value" from the spec's Decisions table, and every answered open question, gets a dated entry here: what changed and why. Newest first.
 
+## 2026-11-19
+
+- **Baseline confidence threshold changed from 0.80 to 0.20** (`BASELINE_CONFIDENCE_THRESHOLD`), chosen from the hybrid threshold sweep on the 1,000-complaint evaluation sample (`evals/results/hybrid-threshold-sweep-2026-11-19T07-43-15Z/`). At 0.80 the baseline never answered: its combined confidence never reached 0.80 in the sample, so every complaint went to the LLM at full cost. Lowering it raised accuracy and cut cost together: at 0.20 issue accuracy is 0.577 and product 0.849, against 0.523 and 0.841 at 0.80, while the LLM cost falls from $0.37 to $0.07 per 1,000 because the baseline answers 81% of complaints. This beats both baseline-only (0.544 / 0.832) and LLM-only (0.513 / 0.828). Thresholds from 0.00 to 0.25 score within about one point of each other, inside the noise of 1,000 complaints; 0.20 is the best measured and keeps a margin above 0.00 so clearly weak baseline answers still go to the LLM. Above 0.25 accuracy falls while cost rises steeply.
+- **LLM confidence threshold changed from 0.60 to 0.80** (`LLM_CONFIDENCE_THRESHOLD`), chosen from the same sweep. The LLM's confidence is poorly calibrated (0.9 does not mean 90% right) but does rank answers: higher confidence is right more often. At baseline 0.20, 0.80 sends 4.9% of complaints to review, under a 5% target, and raises the accuracy of the answers not sent to review to 0.862 product and 0.593 issue (from 0.854 and 0.583 at 0.60). Higher thresholds buy little more: 0.90 sends 10.6% for 0.875 / 0.606. Below about 0.75 the threshold changes almost nothing, since few LLM answers have confidence that low. This resolves the earlier "to revisit" entry on LLM overconfidence.
+- **To consider: a review rule for doubtful baseline answers.** At baseline 0.20 the baseline answers 81% of complaints, and no review rule looks at those, so review can reach at most about 19% of complaints however the LLM threshold is set. Raising the accuracy of unchecked answers much further would need baseline answers below some confidence floor to go to review as well; that would be a change to the routing rules, evaluated with the same sweep. No change made yet.
+
 ## 2026-11-17
 
 - **Eval runs are configured with YAML files** in `evals/configs/` (one per approach), as the spec planned. Each result can then be traced to a named, committed file. Adds `pyyaml`.

@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     kafka_bootstrap_servers: str = "localhost:9092"
     database_url: str = "postgresql://complaintflow:complaintflow@localhost:5432/complaintflow"
     baseline_model_dir: str = "models/baseline/v1"
-    baseline_confidence_threshold: float = 0.80
+    baseline_confidence_threshold: float = 0.20
     max_retry_attempts: int = 3
     retry_delays_seconds: str = "5,30,120"
     replay_rate_per_second: float = 5.0
@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     llm_model: str = "gpt-6-luna"
     llm_api_key: SecretStr | None = None
-    llm_confidence_threshold: float = 0.60
+    llm_confidence_threshold: float = 0.80
     few_shot_k: int = 5
 
     # Demo site and API limits
