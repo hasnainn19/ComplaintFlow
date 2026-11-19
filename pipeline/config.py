@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     kafka_bootstrap_servers: str = "localhost:9092"
     database_url: str = "postgresql://complaintflow:complaintflow@localhost:5432/complaintflow"
     baseline_model_dir: str = "models/baseline/v1"
-    baseline_confidence_threshold: float = 0.20
+    baseline_confidence_threshold: float = 0.35
     max_retry_attempts: int = 3
     retry_delays_seconds: str = "5,30,120"
     replay_rate_per_second: float = 5.0

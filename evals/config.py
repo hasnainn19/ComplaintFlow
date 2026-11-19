@@ -32,7 +32,7 @@ class EvalConfig(BaseModel):
     # hybrid: the config names of the runs to join; the latest run of each is used
     baseline_source: str | None = None
     llm_source: str | None = None
-    baseline_threshold: float = Field(default=0.20, ge=0.0, le=1.0)
+    baseline_threshold: float = Field(default=0.35, ge=0.0, le=1.0)
 
     # llm and hybrid: answers below this confidence count as sent to review
     llm_confidence_threshold: float = Field(default=0.80, ge=0.0, le=1.0)
