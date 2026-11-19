@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -344,24 +345,26 @@ ALLOWED_ISSUES = {product: [issue] for product, issue in PAIRS}
 
 
 class FakeLLMClient:
-    """Answers every prompt with the same JSON, as the OpenAI client would return it."""
+    """Always chooses the Credit card / Fees or interest option, as JSON like the OpenAI client returns."""
 
     model = "gpt-6-luna"
 
     def __init__(self, confidence: float):
-        self.text = json.dumps(
+        self.confidence = confidence
+
+    def complete(self, system, user, schema_name, schema) -> LLMReply:
+        choice = re.search(r"^(\d+)\. product: Credit card \| issue: Fees or interest$", user, re.MULTILINE)
+        text = json.dumps(
             {
-                "product": "Credit card",
-                "issue": "Fees or interest",
+                "choice": int(choice.group(1)),
                 "urgency": "medium",
                 "urgency_reason": "A fee was charged twice, but no money is at immediate risk.",
                 "summary": "The customer was charged the annual fee twice.",
-                "confidence": confidence,
+                "confidence": self.confidence,
             }
         )
 
-    def complete(self, system, user, schema_name, schema) -> LLMReply:
-        return LLMReply(text=self.text, input_tokens=2700, output_tokens=110)
+        return LLMReply(text=text, input_tokens=2700, output_tokens=110)
 
 
 class FakeEmbedder:

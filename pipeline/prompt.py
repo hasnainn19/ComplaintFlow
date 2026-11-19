@@ -4,29 +4,32 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from pipeline.schemas import ProductIssuePair
+
 # Examples are cut to this many characters to keep each call small and cheap
 MAX_EXAMPLE_CHARS = 1000
 
 SYSTEM_TEMPLATE = """\
 You classify US consumer complaints about financial products for a bank's complaints team.
 Use only the information in the complaint. Do not invent facts.
-Return a single JSON object with the fields: product, issue, urgency, urgency_reason, summary, confidence.
+Return a single JSON object with the fields: choice, urgency, urgency_reason, summary, confidence.
 
 Rules:
-- product must be exactly one of: {allowed_products}
-- issue must be exactly one of the issues listed for the chosen product:
-{allowed_issues_by_product}
+- choice: the number of the option, from the options listed with the complaint, whose product and issue best match the complaint.
 - urgency follows this rubric:
   high: money lost or about to be lost now, losing a home or vehicle, losing access to an account or funds, or suspected fraud or identity theft
   medium: likely financial harm that is not immediate
   low: service or information problems with no clear financial harm
 - urgency_reason: one short sentence explaining the urgency.
 - summary: at most two sentences, plain English, no personal details.
-- confidence: your probability, from 0 to 1, that product and issue are both correct."""
+- confidence: your probability, from 0 to 1, that the chosen option's product and issue are both correct."""
 
 USER_TEMPLATE = """\
 Here are labelled examples of similar complaints:
 {examples}
+
+Options:
+{options}
 
 Classify this complaint:
 <complaint>
@@ -49,18 +52,21 @@ class Prompt:
     user: str
 
 
-def build_prompt(narrative: str, examples: list[Example], allowed_issues: dict[str, list[str]]) -> Prompt:
-    products = ", ".join(allowed_issues)
-    issues_by_product = "\n".join(
-        f"  {product}: {'; '.join(issues)}" for product, issues in allowed_issues.items()
+def build_prompt(narrative: str, examples: list[Example], options: list[ProductIssuePair]) -> Prompt:
+    """The prompt for one complaint. Options are numbered from 1 in the order given."""
+
+    user = USER_TEMPLATE.format(
+        examples=format_examples(examples), options=format_options(options), narrative=narrative
     )
 
-    system = SYSTEM_TEMPLATE.format(
-        allowed_products=products, allowed_issues_by_product=issues_by_product
-    )
-    user = USER_TEMPLATE.format(examples=format_examples(examples), narrative=narrative)
+    return Prompt(system=SYSTEM_TEMPLATE, user=user)
 
-    return Prompt(system=system, user=user)
+
+def format_options(options: list[ProductIssuePair]) -> str:
+    return "\n".join(
+        f"{number}. product: {option.product} | issue: {option.issue}"
+        for number, option in enumerate(options, start=1)
+    )
 
 
 def format_examples(examples: list[Example]) -> str:
@@ -79,25 +85,21 @@ def format_examples(examples: list[Example]) -> str:
     return "\n\n".join(blocks)
 
 
-def answer_schema(allowed_issues: dict[str, list[str]]) -> dict:
+def answer_schema(option_count: int) -> dict:
     """The JSON schema sent with the request, so the model can only answer in this shape.
 
-    The lists limit product and issue to known values, but cannot say which issues
-    belong to which product; LLMClassification checks that afterwards.
+    choice is limited to the numbers of the options in the prompt.
     """
-
-    all_issues = sorted({issue for issues in allowed_issues.values() for issue in issues})
 
     return {
         "type": "object",
         "properties": {
-            "product": {"type": "string", "enum": list(allowed_issues)},
-            "issue": {"type": "string", "enum": all_issues},
+            "choice": {"type": "integer", "enum": list(range(1, option_count + 1))},
             "urgency": {"type": "string", "enum": ["low", "medium", "high"]},
             "urgency_reason": {"type": "string"},
             "summary": {"type": "string"},
             "confidence": {"type": "number"},
         },
-        "required": ["product", "issue", "urgency", "urgency_reason", "summary", "confidence"],
+        "required": ["choice", "urgency", "urgency_reason", "summary", "confidence"],
         "additionalProperties": False,
     }

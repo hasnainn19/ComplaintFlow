@@ -85,6 +85,34 @@ class LLMOutput(BaseModel):
     confidence: float = Field(ge=0.0, le=1.0)
 
 
+class LLMChoice(BaseModel):
+    """The LLM's reply: the number of the chosen option, with the urgency, summary and confidence.
+
+    The number of options is passed in as validation context:
+    LLMChoice.model_validate_json(text, context={"option_count": 7})
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    choice: int
+    urgency: Urgency
+    urgency_reason: str = Field(max_length=200)
+    summary: str = Field(max_length=300)
+    confidence: float = Field(ge=0.0, le=1.0)
+
+    @model_validator(mode="after")
+    def check_choice(self, info: ValidationInfo) -> LLMChoice:
+        option_count = (info.context or {}).get("option_count")
+
+        if option_count is None:
+            raise RuntimeError("option_count must be passed as validation context")
+
+        if not 1 <= self.choice <= option_count:
+            raise ValueError(f"choice {self.choice} is not one of the options 1 to {option_count}")
+
+        return self
+
+
 class LLMClassification(LLMOutput):
     """An LLM answer checked against the baseline's allowed lists, passed in as validation context.
 

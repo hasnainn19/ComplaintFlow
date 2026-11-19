@@ -13,9 +13,10 @@ from pipeline.embeddings import Embeddings
 from pipeline.llm_client import LLMReply
 from pipeline.openai_api import OpenAIUnavailable
 from pipeline.prompt import Example
+from pipeline.schemas import ProductIssuePair
 
 ALLOWED_ISSUES = {
-    "Credit card": ["Fees or interest"],
+    "Credit card": ["Fees or interest", "Problem with a purchase shown on your statement"],
     "Debt collection": ["Attempts to collect debt not owed"],
 }
 
@@ -24,8 +25,7 @@ EXAMPLE = Example("I was charged an annual fee I never agreed to.", "Credit card
 
 def answer_text(**overrides) -> str:
     fields = {
-        "product": "Credit card",
-        "issue": "Fees or interest",
+        "choice": 1,
         "urgency": "medium",
         "urgency_reason": "A fee was charged, but no money is at immediate risk.",
         "summary": "The customer was charged a late fee despite paying on time.",
@@ -45,9 +45,11 @@ class FakeClient:
         self.texts = list(texts)
         self.error = error
         self.prompts: list[str] = []
+        self.schemas: list[dict] = []
 
     def complete(self, system: str, user: str, schema_name: str, schema: dict) -> LLMReply:
         self.prompts.append(user)
+        self.schemas.append(schema)
         if self.error:
             raise self.error
 
@@ -85,8 +87,38 @@ def test_similar_examples_and_the_complaint_are_in_the_prompt():
     assert "My card was charged a late fee." in client.prompts[0]
 
 
+def test_options_are_the_baseline_pairs_and_example_labels_once_each_alphabetically():
+    client = FakeClient(answer_text(choice=2))
+    baseline_pairs = [
+        ProductIssuePair(product="Debt collection", issue="Attempts to collect debt not owed"),
+        ProductIssuePair(product="Credit card", issue="Fees or interest"),  # also the example's label
+        ProductIssuePair(product="Pet insurance", issue="Vet bills"),  # not an allowed pair
+    ]
+
+    answer = make_classifier(client).answer("My card was charged a late fee.", baseline_pairs)
+
+    assert (
+        "1. product: Credit card | issue: Fees or interest\n"
+        "2. product: Debt collection | issue: Attempts to collect debt not owed\n\n"
+    ) in client.prompts[0]
+    assert client.schemas[0]["properties"]["choice"]["enum"] == [1, 2]
+    assert (answer.classification.product, answer.classification.issue) == (
+        "Debt collection",
+        "Attempts to collect debt not owed",
+    )
+
+
+def test_every_allowed_pair_is_offered_when_there_are_no_candidates():
+    client = FakeClient(answer_text())
+    classifier = LLMClassifier(client, FakeEmbedder(), lambda vector: [], ALLOWED_ISSUES)
+
+    classifier.answer("My card was charged a late fee.")
+
+    assert client.schemas[0]["properties"]["choice"]["enum"] == [1, 2, 3]
+
+
 def test_invalid_answer_is_retried_once_with_the_error():
-    client = FakeClient(answer_text(product="Pet insurance"), answer_text())
+    client = FakeClient(answer_text(choice=5), answer_text())
 
     answer = make_classifier(client).answer("My card was charged a late fee.")
 
@@ -98,12 +130,12 @@ def test_invalid_answer_is_retried_once_with_the_error():
 
 
 def test_answer_invalid_twice_has_no_classification_but_keeps_the_cost():
-    client = FakeClient("not json", answer_text(issue="Attempts to collect debt not owed"))
+    client = FakeClient("not json", answer_text(choice=2))
 
     answer = make_classifier(client).answer("My card was charged a late fee.")
 
     assert answer.classification is None
-    assert "not allowed for product" in answer.last_error
+    assert "not one of the options 1 to 1" in answer.last_error
     assert answer.input_tokens == 2000
     assert answer.cost_usd > 0
 
