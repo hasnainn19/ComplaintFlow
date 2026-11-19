@@ -27,17 +27,16 @@ from evals.run import RESULTS_DIR, git_commit, latest_result
 from pipeline.classifiers.llm import load_allowed_issues
 
 # The whole range, 0.00 to 1.00. At a baseline threshold of 0.00 every baseline answer
-# with a known product-issue pair is used, and only unknown pairs go to the LLM; at
-# 1.00 every complaint goes to the LLM.
+# is used and no complaint goes to the LLM; at 1.00 every complaint goes to the LLM.
 BASELINE_THRESHOLDS = [round(0.05 * step, 2) for step in range(21)]
 # Extra points at 0.97 and 0.99, where the share sent to review changes fastest
 LLM_THRESHOLDS = sorted([round(0.05 * step, 2) for step in range(21)] + [0.97, 0.99])
 
-# Baseline thresholds drawn as lines in the LLM threshold chart: the two extremes, and 0.20,
+# Baseline thresholds drawn as lines in the LLM threshold chart: the two extremes, and 0.35,
 # which the first two charts show gives the best accuracy for its cost
 CHART_BASELINE_THRESHOLDS = {
-    0.00: "Baseline 0.00 (only unknown pairs go to the LLM)",
-    0.20: "Baseline 0.20 (best measured accuracy)",
+    0.00: "Baseline 0.00 (no complaint goes to the LLM)",
+    0.35: "Baseline 0.35 (best measured accuracy)",
     1.00: "Baseline 1.00 (every complaint goes to the LLM)",
 }
 
