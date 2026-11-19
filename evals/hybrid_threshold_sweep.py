@@ -33,16 +33,16 @@ BASELINE_THRESHOLDS = [round(0.05 * step, 2) for step in range(21)]
 # Extra points at 0.97 and 0.99, where the share sent to review changes fastest
 LLM_THRESHOLDS = sorted([round(0.05 * step, 2) for step in range(21)] + [0.97, 0.99])
 
-# Baseline thresholds drawn as lines in the LLM threshold charts, with their legend labels
+# Baseline thresholds drawn as lines in the LLM threshold chart: the two extremes, and 0.20,
+# which the first two charts show gives the best accuracy for its cost
 CHART_BASELINE_THRESHOLDS = {
     0.00: "Baseline 0.00 (only unknown pairs go to the LLM)",
-    0.20: "Baseline 0.20",
-    0.35: "Baseline 0.35",
+    0.20: "Baseline 0.20 (best measured accuracy)",
     1.00: "Baseline 1.00 (every complaint goes to the LLM)",
 }
 
-# Light-mode chart colors: categorical hues in fixed order, then reference, text and surface
-SERIES_COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"]
+# Light-mode chart colors: three categorical hues in fixed order, then reference, text and surface
+SERIES_COLORS = ["#2a78d6", "#eb6834", "#1baf7a"]
 REFERENCE = "#8a8984"
 TEXT_PRIMARY = "#0b0b0b"
 TEXT_SECONDARY = "#52514e"
@@ -228,8 +228,8 @@ def main() -> None:
     allowed_issues = load_allowed_issues(args.baseline_model_dir)
     entries = sweep(saved["baseline"]["rows"], saved["llm"]["rows"], allowed_issues)
     references = {
-        "Baseline only": saved["baseline"]["metrics"],
-        "LLM only": saved["llm"]["metrics"],
+        "Baseline only classification": saved["baseline"]["metrics"],
+        "LLM only classification": saved["llm"]["metrics"],
     }
 
     created_at = datetime.now(timezone.utc)
