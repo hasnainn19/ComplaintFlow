@@ -9,13 +9,7 @@ from pipeline.schemas import ProductIssuePair
 # Examples are cut to this many characters to keep each call small and cheap
 MAX_EXAMPLE_CHARS = 1000
 
-# Also shown when labelling urgency by hand, so people and the LLM follow the same rules
-URGENCY_RUBRIC = """\
-  high: money lost or about to be lost now, losing a home or vehicle, losing access to an account or funds, or suspected fraud or identity theft
-  medium: likely financial harm that is not immediate
-  low: service or information problems with no clear financial harm"""
-
-SYSTEM_TEMPLATE = f"""\
+SYSTEM_TEMPLATE = """\
 You classify US consumer complaints about financial products for a bank's complaints team.
 Use only the information in the complaint. Do not invent facts.
 Return a single JSON object with the fields: choice, urgency, urgency_reason, summary, confidence.
@@ -23,7 +17,9 @@ Return a single JSON object with the fields: choice, urgency, urgency_reason, su
 Rules:
 - choice: the number of the option, from the options listed with the complaint, whose product and issue best match the complaint.
 - urgency follows this rubric:
-{URGENCY_RUBRIC}
+  high: money lost or about to be lost now, losing a home or vehicle, losing access to an account or funds, or suspected fraud or identity theft
+  medium: likely financial harm that is not immediate
+  low: service or information problems with no clear financial harm
 - urgency_reason: one short sentence explaining the urgency.
 - summary: at most two sentences, plain English, no personal details.
 - confidence: your probability, from 0 to 1, that the chosen option's product and issue are both correct."""
