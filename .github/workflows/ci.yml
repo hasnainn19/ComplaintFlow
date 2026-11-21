@@ -1,4 +1,4 @@
-# Runs the tests on every push to main and on every pull request.
+# Runs the tests and the classifier eval check on every push to main and on every pull request.
 name: CI
 
 on:
@@ -25,6 +25,27 @@ jobs:
 
       - name: Unit tests
         run: uv run pytest tests/unit
+
+      # The model is cached by its pinned revision, so it is only downloaded again when the revision changes
+      - name: Read the classifier revision
+        id: classifier
+        run: >
+          echo "revision=$(uv run python -c "from pipeline.config import Settings;
+          print(Settings(_env_file=None).classifier_revision)")" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the classifier
+        id: model-cache
+        uses: actions/cache@v4
+        with:
+          path: models/classifier/v1
+          key: classifier-${{ steps.classifier.outputs.revision }}
+
+      - name: Download the classifier
+        if: steps.model-cache.outputs.cache-hit != 'true'
+        run: uv run python -m scripts.download_classifier
+
+      - name: Classifier eval check
+        run: uv run python -m evals.ci_check
 
       - name: Integration tests
         run: uv run pytest tests/integration
