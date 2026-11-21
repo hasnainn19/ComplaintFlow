@@ -15,13 +15,17 @@ class EvalConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str
-    approach: Literal["baseline", "llm", "hybrid"]
+    approach: Literal["baseline", "llm", "hybrid", "classifier"]
 
-    # baseline and llm: the complaints to classify, and the model whose allowed lists are used
+    # baseline, llm and classifier: the complaints to classify, and the model whose allowed lists are used
     sample_file: Path | None = None
     baseline_model_dir: str = "models/baseline/v1"
     # Classify only the first this many complaints, for a quick trial run
     limit: int | None = Field(default=None, gt=0)
+
+    # classifier: the folder written by scripts/train_classifier.py, and which ONNX file in it to run
+    classifier_model_dir: str = "models/classifier/v1"
+    classifier_model_file: str = "model.onnx"
 
     # llm
     llm_model: str | None = None
@@ -39,7 +43,7 @@ class EvalConfig(BaseModel):
 
     @model_validator(mode="after")
     def check_required_fields(self) -> EvalConfig:
-        if self.approach in ("baseline", "llm") and self.sample_file is None:
+        if self.approach in ("baseline", "llm", "classifier") and self.sample_file is None:
             raise ValueError(f"{self.approach} runs need sample_file")
         if self.approach == "llm" and self.llm_model is None:
             raise ValueError("llm runs need llm_model")

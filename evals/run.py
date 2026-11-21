@@ -24,7 +24,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import openai
 import pandas as pd
@@ -39,6 +39,9 @@ from pipeline.embeddings import Embedder
 from pipeline.llm_client import OpenAIClient
 from pipeline.openai_api import TEMPORARY_ERRORS, OpenAIUnavailable
 from pipeline.schemas import ProductIssuePair
+
+if TYPE_CHECKING:
+    from pipeline.classifier import Classifier
 
 RESULTS_DIR = Path("evals/results")
 
@@ -84,6 +87,33 @@ def run_baseline(sample: pd.DataFrame, classifier: BaselineClassifier) -> list[d
                 "issue": guess.issue,
                 "product_confidence": guess.product_confidence,
                 "issue_confidence": guess.issue_confidence,
+                "status": "done",
+                "review_reason": None,
+                "cost_usd": 0.0,
+                "latency_ms": latency_ms,
+            }
+        )
+
+    return rows
+
+
+def run_classifier(sample: pd.DataFrame, classifier: Classifier) -> list[dict[str, Any]]:
+    """One row per complaint with the classifier's answer and how long it took."""
+
+    rows = []
+    for complaint in sample.to_dict("records"):
+        started = time.perf_counter()
+        guess = classifier.predict(complaint["narrative"])
+        latency_ms = (time.perf_counter() - started) * 1000
+
+        rows.append(
+            {
+                "complaint_id": str(complaint["complaint_id"]),
+                "true_product": complaint["product"],
+                "true_issue": complaint["issue"],
+                "product": guess.product,
+                "issue": guess.issue,
+                "confidence": guess.confidence,
                 "status": "done",
                 "review_reason": None,
                 "cost_usd": 0.0,
@@ -340,6 +370,14 @@ def save_result(result: dict[str, Any], results_dir: Path = RESULTS_DIR) -> Path
 
 
 def classify(config: EvalConfig, sample: pd.DataFrame) -> list[dict[str, Any]]:
+    if config.approach == "classifier":
+        # Imported here so the other approaches run without onnxruntime installed
+        from pipeline.classifier import Classifier
+
+        classifier = Classifier.load(config.classifier_model_dir, config.classifier_model_file)
+
+        return run_classifier(sample, classifier)
+
     baseline = BaselineClassifier.load(config.baseline_model_dir)
 
     if config.approach == "baseline":

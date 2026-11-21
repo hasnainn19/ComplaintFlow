@@ -34,6 +34,7 @@ def test_unknown_key_is_rejected(tmp_path):
         ({"approach": "baseline"}, "need sample_file"),
         ({"approach": "llm", "sample_file": "s.parquet"}, "need llm_model"),
         ({"approach": "hybrid", "llm_source": "llm"}, "need baseline_source and llm_source"),
+        ({"approach": "classifier"}, "need sample_file"),
     ],
 )
 def test_missing_field_for_the_approach_is_rejected(fields, message):

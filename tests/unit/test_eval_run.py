@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+from types import SimpleNamespace
 
 import httpx2
 import openai
@@ -51,6 +52,23 @@ def test_baseline_rows_have_the_answer_true_labels_and_timing():
     assert (first["product_confidence"], first["issue_confidence"]) == (0.9, 0.6)
     assert (first["status"], first["cost_usd"]) == ("done", 0.0)
     assert first["latency_ms"] >= 0
+
+
+class StubClassifier:
+    """Answers Credit card / Fees or interest at 0.8 confidence for every complaint."""
+
+    def predict(self, narrative):
+        return SimpleNamespace(product="Credit card", issue="Fees or interest", confidence=0.8)
+
+
+def test_classifier_rows_have_the_answer_its_confidence_and_timing():
+    rows = run.run_classifier(SAMPLE, StubClassifier())
+
+    first = rows[0]
+    assert first["complaint_id"] == "3"
+    assert (first["product"], first["issue"], first["confidence"]) == ("Credit card", "Fees or interest", 0.8)
+    assert (first["status"], first["cost_usd"]) == ("done", 0.0)
+    assert run.score(rows)["product_accuracy"] == pytest.approx(2 / 3)
 
 
 def test_score_compares_answers_with_the_true_labels():
