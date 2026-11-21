@@ -72,6 +72,31 @@ class BaselineGuess(BaseModel):
         return math.sqrt(self.product_confidence * self.issue_confidence)
 
 
+class Enrichment(BaseModel):
+    """The LLM's summary and urgency for one complaint."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    urgency: Urgency
+    urgency_reason: str = Field(max_length=200)
+    summary: str = Field(max_length=300)
+
+
+class EnrichmentRecord(Enrichment):
+    """One row of the enrichments table."""
+
+    complaint_id: str
+    narrative_hash: str
+
+    llm_model: str
+    input_tokens: int
+    output_tokens: int
+    cost_usd: float
+    latency_ms: int | None = None
+
+    created_at: datetime | None = None
+
+
 class LLMOutput(BaseModel):
     """The fields of an LLM answer, as stored and passed between services."""
 

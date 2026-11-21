@@ -52,7 +52,7 @@ def conn(database_url):
     with db.connect(Settings(_env_file=None, database_url=database_url)) as connection:
         yield connection
 
-        connection.execute("TRUNCATE reviews, results, complaints, training_examples")
+        connection.execute("TRUNCATE reviews, results, enrichments, complaints, training_examples")
 
 
 @pytest.fixture(scope="session")

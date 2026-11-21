@@ -9,7 +9,7 @@ import pytest
 
 from pipeline import db
 from pipeline.embeddings import EMBEDDING_DIM
-from pipeline.schemas import ComplaintMessage, ResultRecord
+from pipeline.schemas import ComplaintMessage, EnrichmentRecord, ResultRecord
 
 pytestmark = pytest.mark.integration
 
@@ -93,6 +93,56 @@ def test_transaction_rolls_back_both_inserts_on_error(conn):
             db.insert_result(conn, make_result("b"))  # no complaint "b", so this fails
 
     assert db.get_complaint(conn, "a") is None
+
+
+def make_enrichment(complaint_id: str = "8123456", input_tokens: int = 300) -> EnrichmentRecord:
+    return EnrichmentRecord(
+        complaint_id=complaint_id,
+        narrative_hash=db.narrative_hash("I was charged a late fee even though I paid on time."),
+        urgency="medium",
+        urgency_reason="A fee was charged, but no money is at immediate risk.",
+        summary="The customer was charged a late fee despite paying on time.",
+        llm_model="gpt-6-luna",
+        input_tokens=input_tokens,
+        output_tokens=60 if input_tokens else 0,
+        cost_usd=0.00006 if input_tokens else 0.0,
+    )
+
+
+def test_narrative_hash_ignores_case_and_surrounding_spaces():
+    assert db.narrative_hash("  Late Fee charged ") == db.narrative_hash("late fee charged")
+    assert db.narrative_hash("late fee charged") != db.narrative_hash("late fee refunded")
+
+
+def test_enrichment_is_saved_once_and_reads_back(conn):
+    db.insert_complaint(conn, make_complaint())
+
+    assert db.insert_enrichment(conn, make_enrichment()) is True
+    assert db.insert_enrichment(conn, make_enrichment()) is False
+
+    saved = db.get_enrichment(conn, "8123456")
+    assert (saved.urgency, saved.input_tokens) == ("medium", 300)
+    assert saved.created_at is not None
+
+
+def test_an_llm_made_enrichment_is_found_by_its_text(conn):
+    db.insert_complaint(conn, make_complaint("a"))
+    db.insert_complaint(conn, make_complaint("b"))
+    db.insert_enrichment(conn, make_enrichment("a"))
+    db.insert_enrichment(conn, make_enrichment("b", input_tokens=0))  # a reused copy
+
+    found = db.find_enrichment_for_text(conn, make_enrichment().narrative_hash)
+
+    assert found.complaint_id == "a"
+    assert db.find_enrichment_for_text(conn, db.narrative_hash("other text")) is None
+
+
+def test_only_llm_calls_count_towards_today(conn):
+    for complaint_id, tokens in [("a", 300), ("b", 300), ("c", 0)]:
+        db.insert_complaint(conn, make_complaint(complaint_id))
+        db.insert_enrichment(conn, make_enrichment(complaint_id, input_tokens=tokens))
+
+    assert db.llm_calls_today(conn) == 2
 
 
 def direction(*weights: float) -> list[float]:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from typing import Any
 
 import psycopg
@@ -9,7 +10,7 @@ from psycopg.rows import dict_row
 
 from pipeline.config import Settings, get_settings
 from pipeline.prompt import Example
-from pipeline.schemas import ComplaintMessage, ResultRecord
+from pipeline.schemas import ComplaintMessage, EnrichmentRecord, ResultRecord
 
 # created_at and updated_at are filled in by the database
 RESULT_COLUMNS = [
@@ -30,6 +31,14 @@ INSERT_COMPLAINT = """
 INSERT_RESULT = f"""
     INSERT INTO results ({", ".join(RESULT_COLUMNS)})
     VALUES ({", ".join(f"%({name})s" for name in RESULT_COLUMNS)})
+    ON CONFLICT (complaint_id) DO NOTHING
+"""
+
+ENRICHMENT_COLUMNS = [name for name in EnrichmentRecord.model_fields if name != "created_at"]
+
+INSERT_ENRICHMENT = f"""
+    INSERT INTO enrichments ({", ".join(ENRICHMENT_COLUMNS)})
+    VALUES ({", ".join(f"%({name})s" for name in ENRICHMENT_COLUMNS)})
     ON CONFLICT (complaint_id) DO NOTHING
 """
 
@@ -85,6 +94,57 @@ def get_result(conn: psycopg.Connection, complaint_id: str) -> ResultRecord | No
     row = conn.execute("SELECT * FROM results WHERE complaint_id = %s", (complaint_id,)).fetchone()
 
     return ResultRecord.model_validate(row) if row else None
+
+
+def narrative_hash(narrative: str) -> str:
+    """A hash of the trimmed, lower-cased text, the same for two copies of one complaint."""
+
+    return hashlib.sha256(narrative.strip().lower().encode()).hexdigest()
+
+
+def insert_enrichment(conn: psycopg.Connection, enrichment: EnrichmentRecord) -> bool:
+    """Save an enrichment unless the complaint already has one. Returns True if it was newly saved."""
+
+    cursor = conn.execute(INSERT_ENRICHMENT, enrichment.model_dump(include=set(ENRICHMENT_COLUMNS)))
+
+    return cursor.rowcount == 1
+
+
+def get_enrichment(conn: psycopg.Connection, complaint_id: str) -> EnrichmentRecord | None:
+    row = conn.execute(
+        "SELECT * FROM enrichments WHERE complaint_id = %s", (complaint_id,)
+    ).fetchone()
+
+    return EnrichmentRecord.model_validate(row) if row else None
+
+
+def find_enrichment_for_text(conn: psycopg.Connection, text_hash: str) -> EnrichmentRecord | None:
+    """An existing enrichment of the same complaint text, made by the LLM, if there is one."""
+
+    row = conn.execute(
+        """
+        SELECT * FROM enrichments
+        WHERE narrative_hash = %s AND input_tokens > 0
+        ORDER BY created_at DESC
+        LIMIT 1
+        """,
+        (text_hash,),
+    ).fetchone()
+
+    return EnrichmentRecord.model_validate(row) if row else None
+
+
+def llm_calls_today(conn: psycopg.Connection) -> int:
+    """How many enrichments since midnight UTC came from an LLM call, rather than a reused answer."""
+
+    row = conn.execute(
+        """
+        SELECT count(*) AS calls FROM enrichments
+        WHERE input_tokens > 0 AND created_at >= date_trunc('day', now(), 'UTC')
+        """
+    ).fetchone()
+
+    return row["calls"]
 
 
 def vector_literal(values: list[float]) -> str:
