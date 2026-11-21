@@ -242,6 +242,7 @@ default-groups = ["data", "dev"]
 dependencies = [
     { name = "confluent-kafka" },
     { name = "fastapi" },
+    { name = "huggingface-hub" },
     { name = "numpy" },
     { name = "onnxruntime" },
     { name = "openai" },
@@ -278,6 +279,7 @@ training = [
 requires-dist = [
     { name = "confluent-kafka", specifier = ">=2.16.1" },
     { name = "fastapi", specifier = ">=0.163.1" },
+    { name = "huggingface-hub", specifier = ">=2.4.0" },
     { name = "numpy", specifier = ">=2.5.4" },
     { name = "onnxruntime", specifier = ">=1.32.0" },
     { name = "openai", specifier = ">=3.52.0" },

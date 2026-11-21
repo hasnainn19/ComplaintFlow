@@ -24,12 +24,16 @@ class Settings(BaseSettings):
     # Kafka, database and pipeline
     kafka_bootstrap_servers: str = "localhost:9092"
     database_url: str = "postgresql://complaintflow:complaintflow@localhost:5432/complaintflow"
-    classifier_model_dir: str = "models/classifier/v1"
-    review_confidence_threshold: float = 0.30
     max_retry_attempts: int = 3
     retry_delays_seconds: str = "5,30,120"
     replay_rate_per_second: float = 5.0
     log_format: Literal["text", "json"] = "text"
+
+    # Classifier
+    classifier_model_dir: str = "models/classifier/v1"
+    classifier_repo: str = "hasnainn19/complaintflow-classifier"
+    classifier_revision: str = "e6728d025915b0e9b5c0c3fe359fe0f816f8b524"
+    review_confidence_threshold: float = 0.30
 
     # LLM
     llm_model: str = "gpt-6-luna"
