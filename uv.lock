@@ -243,6 +243,7 @@ dependencies = [
     { name = "fastapi" },
     { name = "joblib" },
     { name = "matplotlib" },
+    { name = "onnxruntime" },
     { name = "openai" },
     { name = "pandas" },
     { name = "psycopg", extra = ["binary"] },
@@ -251,6 +252,7 @@ dependencies = [
     { name = "pyyaml" },
     { name = "redis" },
     { name = "scikit-learn" },
+    { name = "tokenizers" },
     { name = "uvicorn" },
 ]
 
@@ -263,7 +265,6 @@ dev = [
 training = [
     { name = "accelerate" },
     { name = "onnx" },
-    { name = "onnxruntime" },
     { name = "onnxscript" },
     { name = "torch", version = "2.14.1+cu130", source = { registry = "https://download.pytorch.org/whl/cu130" }, marker = "sys_platform == 'win32'" },
     { name = "torch", version = "2.15.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux' and sys_platform != 'win32'" },
@@ -277,6 +278,7 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.163.1" },
     { name = "joblib", specifier = ">=1.6.0" },
     { name = "matplotlib", specifier = ">=3.11.2" },
+    { name = "onnxruntime", specifier = ">=1.32.0" },
     { name = "openai", specifier = ">=3.52.0" },
     { name = "pandas", specifier = ">=3.1.1" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.9" },
@@ -285,6 +287,7 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6.0.3" },
     { name = "redis", specifier = ">=8.1.0" },
     { name = "scikit-learn", specifier = ">=1.9.1" },
+    { name = "tokenizers", specifier = ">=0.23.3" },
     { name = "uvicorn", specifier = ">=0.54.0" },
 ]
 
@@ -297,7 +300,6 @@ dev = [
 training = [
     { name = "accelerate", specifier = ">=1.16.0" },
     { name = "onnx", specifier = ">=1.23.2" },
-    { name = "onnxruntime", specifier = ">=1.32.0" },
     { name = "onnxscript", specifier = ">=0.7.2" },
     { name = "torch", marker = "sys_platform != 'linux' and sys_platform != 'win32'", specifier = ">=2.14.1" },
     { name = "torch", marker = "sys_platform == 'linux'", specifier = ">=2.14.1", index = "https://download.pytorch.org/whl/cpu" },

@@ -24,13 +24,14 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import openai
 import pandas as pd
 
 from evals import hybrid, metrics
 from evals.config import EvalConfig, load_config
+from pipeline.classifier import Classifier
 from pipeline.classifiers.baseline import BaselineClassifier
 from pipeline.classifiers.llm import LLMAnswer, LLMClassifier, load_allowed_issues
 from pipeline.config import get_settings
@@ -39,9 +40,6 @@ from pipeline.embeddings import Embedder
 from pipeline.llm_client import OpenAIClient
 from pipeline.openai_api import TEMPORARY_ERRORS, OpenAIUnavailable
 from pipeline.schemas import ProductIssuePair
-
-if TYPE_CHECKING:
-    from pipeline.classifier import Classifier
 
 RESULTS_DIR = Path("evals/results")
 
@@ -371,9 +369,6 @@ def save_result(result: dict[str, Any], results_dir: Path = RESULTS_DIR) -> Path
 
 def classify(config: EvalConfig, sample: pd.DataFrame) -> list[dict[str, Any]]:
     if config.approach == "classifier":
-        # Imported here so the other approaches run without onnxruntime installed
-        from pipeline.classifier import Classifier
-
         classifier = Classifier.load(config.classifier_model_dir, config.classifier_model_file)
 
         return run_classifier(sample, classifier)

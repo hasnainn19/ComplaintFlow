@@ -7,10 +7,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-pytest.importorskip("onnxruntime")
-pytest.importorskip("tokenizers")
-
-from pipeline.classifier import Classifier, pair_label, split_pair  # noqa: E402
+from pipeline.classifier import Classifier, pair_label, split_pair
 
 LABELS = [pair_label("Credit card", "Fees or interest"), pair_label("Mortgage", "Payoff")]
 
