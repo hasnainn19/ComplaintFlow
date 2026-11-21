@@ -1,4 +1,4 @@
-# One image for the API and both workers; docker-compose.yml sets the command for each container.
+# One image for the API and the workers; docker-compose.yml sets the command for each container.
 FROM python:3.12-slim
 
 # uv installs the exact package versions pinned in uv.lock

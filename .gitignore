@@ -14,7 +14,7 @@ data/raw/
 data/processed/
 models/
 
-# Node (Phase 5)
+# Node
 node_modules/
 .next/
 
