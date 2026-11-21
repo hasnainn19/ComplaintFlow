@@ -1,5 +1,140 @@
 # ComplaintFlow
 
-An AI complaint-triage pipeline built on public CFPB consumer complaint data. Complaints flow through Kafka to a cheap baseline classifier; low-confidence cases go to an LLM, and anything still uncertain goes to a human review queue. Every decision is measured against real labels.
+An AI complaint-triage pipeline built on real US consumer complaints about financial products, published by the Consumer Financial Protection Bureau (CFPB). Each complaint flows through Kafka to a fine-tuned transformer classifier that picks its product and issue; answers the classifier is unsure about go to a person for review, and an LLM writes a short summary and an urgency for every complaint. Every classification is measured against the CFPB's own labels.
 
-Full documentation (project overview, build phases and build specification): https://claude.ai/artifact/486t1VXKRPEzLoJNTaK7Xn
+## How it works
+
+```mermaid
+flowchart LR
+    API["API<br/>POST /complaints"] --> RAW[(complaints.raw)]
+    REPLAY["replay script"] --> RAW
+
+    RAW --> CW["Classifier worker<br/>ONNX transformer"]
+    RAW --> EW["Enrichment worker<br/>LLM summary and urgency"]
+
+    CW --> DB[(PostgreSQL)]
+    EW --> DB
+    CW --> CLS[(complaints.classified)]
+    CW -- "confidence below 0.30" --> REV[(complaints.review)]
+
+    CW -. "temporary failure" .-> RETRY[(complaints.retry)]
+    EW -. "temporary failure" .-> RETRY
+    RETRY --> RW["Retry worker<br/>waits 5 s, 30 s, 120 s"]
+    RW --> RAW
+    RW -- "after 3 retries" --> DLQ[(complaints.dlq)]
+```
+
+1. A complaint arrives through the API, or from the replay script, which sends real held-out complaints at a steady rate. It is saved and sent to the `complaints.raw` topic.
+2. The **classifier worker** runs a fine-tuned [ModernBERT](https://huggingface.co/answerdotai/ModernBERT-base) model, exported to ONNX and run on a CPU. It chooses one of 85 product and issue pairs and saves the answer with its confidence. Answers below 0.30 are marked for review and sent to `complaints.review`.
+3. The **enrichment worker** reads the same topic in its own consumer group and asks an LLM (OpenAI) for a two-sentence summary and an urgency of low, medium or high. A repeated complaint text reuses the earlier answer, and a daily cap limits LLM calls. If the LLM is unavailable, the complaint is still classified, just without a summary.
+4. A failure that might clear on its own (a database restart, an LLM timeout) goes through the **retry topic** with growing delays; a message that keeps failing is parked on the dead-letter topic. Workers commit a message only after its result is saved, and saving the same complaint twice does nothing, so a crashed worker loses nothing and duplicates nothing.
+
+## Results
+
+All four approaches were run on the same 1,000 held-out complaints, received after every training complaint. Each saved run, with its git commit and one row per complaint, is in [`evals/results/`](evals/results/).
+
+| Approach | Product accuracy | Issue accuracy | Issue macro-F1 | Cost per 1,000 | Median latency |
+| --- | --- | --- | --- | --- | --- |
+| TF-IDF and logistic regression | 0.823 | 0.564 | 0.426 | $0 | 11 ms |
+| LLM only (GPT-6 Luna) | 0.818 | 0.534 | 0.447 | $0.24 | 2.1 s |
+| Hybrid: TF-IDF, then the LLM when unsure | 0.839 | 0.576 | 0.450 | $0.04 | 11 ms |
+| **Fine-tuned ModernBERT (ONNX, CPU)** | **0.849** | **0.586** | **0.474** | **$0** | 220 ms |
+
+Accuracy is over every answer, before any review. The fine-tuned classifier is the most accurate on all three measures and costs nothing per complaint, so it replaced the hybrid; the earlier approaches are kept under the git tag `hybrid-pipeline`. Issue accuracy is moderate for every approach: there are 50 issues plus "Other", and many overlap (several products share similar issue names).
+
+### Choosing the review threshold
+
+Answers with a confidence below the review threshold go to a person. Raising the threshold sends more complaints to review and leaves the more confident answers to be decided automatically, so their accuracy rises.
+
+| Review threshold | Sent to review | Product accuracy of answers decided automatically | Issue accuracy of answers decided automatically | Issue accuracy of answers sent to review |
+| --- | --- | --- | --- | --- |
+| none | 0% | 0.849 | 0.586 | n/a |
+| 0.20 | 1.6% | 0.856 | 0.593 | 0.125 |
+| **0.30** | **7.4%** | **0.866** | **0.609** | **0.297** |
+| 0.40 | 14.9% | 0.879 | 0.631 | 0.329 |
+| 0.50 | 29.0% | 0.910 | 0.700 | 0.307 |
+| 0.60 | 42.9% | 0.932 | 0.743 | 0.378 |
+
+![Accuracy of the answers kept, against the share sent to review](evals/results/review-threshold-2026-11-21T06-54-55Z/accuracy-against-review-rate.png)
+
+Accuracy rises at a fairly steady rate as more is reviewed, so the curve does not pick a threshold; review capacity does. The threshold is 0.30: about 1 complaint in 14 goes to review, a queue one person can keep up with, and only about 30% of those answers were right, so reviewers mostly correct real mistakes. A team with more review capacity would do well at 0.50. The full sweep is in [`evals/results/review-threshold-2026-11-21T06-54-55Z/`](evals/results/review-threshold-2026-11-21T06-54-55Z/).
+
+## Running it locally
+
+You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and [uv](https://docs.astral.sh/uv/).
+
+```
+git clone https://github.com/hasnainn19/ComplaintFlow.git
+cd ComplaintFlow
+cp .env.example .env
+uv sync
+uv run python -m scripts.download_classifier
+docker compose up --build -d
+```
+
+- Set `LLM_API_KEY` in `.env` to get summaries and urgency. Without it, complaints are still classified.
+- `download_classifier` fetches the model (about 600 MB) from its [Hugging Face repo](https://huggingface.co/hasnainn19/complaintflow-classifier) at the commit pinned in `pipeline/config.py`.
+- The API is at http://localhost:8000, with interactive docs at http://localhost:8000/docs. Submit a complaint with `POST /complaints`, then read its result, summary and urgency with `GET /complaints/{id}`.
+
+To replay real complaints, download the CFPB narratives archive into `data/raw/` (see [`data/README.md`](data/README.md)), then:
+
+```
+uv run python -m scripts.prepare_data
+uv run python -m scripts.replay --limit 300
+uv run python -m scripts.check_replay
+```
+
+`check_replay` reports any replayed complaint without a result, and how many have a summary so far.
+
+## Tests and CI
+
+```
+uv run pytest tests/unit
+uv run pytest tests/integration
+```
+
+The integration tests start real Kafka and PostgreSQL containers. They include killing the classifier worker in the middle of a replay and checking that nothing is lost or saved twice, and a message that always fails ending up on the dead-letter topic after the last retry.
+
+The training script's tests need PyTorch, which is in the optional `training` group, so they are skipped by default. Run them when retraining:
+
+```
+uv run --group training pytest tests/unit/test_train_classifier.py
+```
+
+GitHub Actions runs the unit and integration tests on every push to `main` and every pull request. It also downloads the classifier (cached by its pinned revision) and runs it on a 200-complaint sample, failing if accuracy drops more than 2 points below the saved evaluation run or if fewer than 98% of answers match it.
+
+## Training the classifier
+
+With a GPU, after `prepare_data`:
+
+```
+uv run --group training python -m scripts.train_classifier
+uv run --group training python -m scripts.export_classifier
+uv run python -m evals.run --config evals/configs/classifier.yaml
+```
+
+`--group training` adds PyTorch and transformers for that command; a plain `uv run` leaves them out again. Training took 67 minutes on an RTX 3060: 2 epochs over 97,407 complaints. The export writes a full-precision ONNX model that gives the same answers as the PyTorch model; an 8-bit version was tried and lost most of its accuracy.
+
+## Key decisions
+
+Every choice and changed setting is logged, with its reasons and numbers, in [`docs/decisions.md`](docs/decisions.md). The main ones:
+
+- **A fine-tuned classifier instead of an LLM.** It beat the LLM and the hybrid on every accuracy measure, at no cost per complaint and with steadier latency.
+- **The LLM only summarises.** Classification never waits on it, and a missing API key or an outage only delays summaries.
+- **ONNX on a CPU.** The workers need no PyTorch or GPU; the Docker image's installed packages are 268 MB.
+- **The model is pinned to a Hugging Face commit.** CI and the deployment run exactly the model that was tested, and a model change is a reviewed one-line change.
+- **Postgres instead of Redis** for reusing LLM answers and counting the daily cap, since the enrichments table already holds the data.
+
+## Limitations
+
+- **Summary and urgency quality is not measured.** That needs complaints labelled by hand, which was out of scope; the earlier keyword urgency rule agreed with the LLM on only half the complaints.
+- **The enrichment worker handles one complaint at a time,** about one every 2 seconds while it waits for the LLM, so summaries lag behind classification when complaints arrive faster.
+- **Throughput on small machines.** The classifier takes about 0.22 s per complaint on a desktop CPU and about 0.6 s on GitHub's 4-core runner.
+- **Trained on the first half of 2026.** Products, issues and the way people describe them change over time.
+- **Accuracy is measured on public CFPB complaints,** not on any bank's own data, and is not good enough for decisions without review.
+
+## Data
+
+[CFPB Consumer Complaint Database](https://www.consumerfinance.gov/data-research/consumer-complaints/), complaints with published text received from January to July 2026. The CFPB publishes complaint text only with the consumer's consent and after removing personal information.
+
+Full project documentation (overview, build phases and build specification): https://claude.ai/artifact/486t1VXKRPEzLoJNTaK7Xn
