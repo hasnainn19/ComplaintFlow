@@ -57,13 +57,11 @@ def test_secrets_are_hidden_when_printed(clean_env):
 def test_blank_variables_count_as_not_set(clean_env):
     clean_env.setenv("LLM_MODEL", "")
     clean_env.setenv("REVIEW_DEMO_PASSWORD", "")
-    clean_env.setenv("FEW_SHOT_K", "")
 
     settings = Settings(_env_file=None)
 
     assert settings.llm_model == "gpt-6-luna"
     assert settings.review_demo_password is None
-    assert settings.few_shot_k == 5
 
 
 def test_env_example_loads_as_is(clean_env):

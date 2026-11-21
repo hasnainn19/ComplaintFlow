@@ -35,8 +35,6 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
     llm_model: str = "gpt-6-luna"
     llm_api_key: SecretStr | None = None
-    llm_confidence_threshold: float = 0.80
-    few_shot_k: int = 5
 
     # Demo site and API limits
     llm_daily_cap: int = 500

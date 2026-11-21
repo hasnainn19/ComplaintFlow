@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from pipeline.config import Settings
-from pipeline.cost import LLM_PRICES_PER_MTOK, embedding_cost, llm_cost
+from pipeline.cost import LLM_PRICES_PER_MTOK, llm_cost
 
 
 def test_llm_cost_uses_the_model_input_and_output_prices():
@@ -28,7 +28,3 @@ def test_llm_cost_for_a_model_without_a_price_fails_loudly():
 
 def test_default_llm_model_has_a_price():
     assert Settings.model_fields["llm_model"].default in LLM_PRICES_PER_MTOK
-
-
-def test_embedding_cost():
-    assert embedding_cost(1_000_000) == pytest.approx(0.02)

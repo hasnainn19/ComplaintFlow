@@ -1,4 +1,4 @@
-"""Shared setup for calls to OpenAI, used by the LLM client and the embedder.
+"""Shared setup for calls to OpenAI, used by the LLM client.
 
 Creates the OpenAI client, and sorts its errors: ones that retrying cannot fix
 become OpenAIUnavailable, temporary ones pass through for the caller to retry.
@@ -25,7 +25,7 @@ TEMPORARY_ERRORS = (openai.RateLimitError, openai.APIConnectionError, openai.Int
 
 
 class OpenAIUnavailable(Exception):
-    """OpenAI cannot be used for LLM or embedding calls, and retrying will not help.
+    """OpenAI cannot be used, and retrying will not help.
 
     Raised when no key is set, the key is rejected or lacks permission, or the
     account has no credit left.
@@ -36,7 +36,7 @@ def make_openai_client(api_key: str | None, timeout: float = 30.0) -> openai.Ope
     """An OpenAI client, or None when no key is set.
 
     A missing key is reported on the first call rather than here, so a worker can
-    still start and save fallbacks. max_retries=0 because retries go through the
+    still start and carry on without the LLM. max_retries=0 because retries go through the
     retry topic, with its delays.
     """
 
