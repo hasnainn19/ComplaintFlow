@@ -13,13 +13,12 @@ from pipeline.config import Settings, get_settings
 from pipeline.schemas import FailedMessage, RetryInfo
 
 TOPIC_RAW = "complaints.raw"
-TOPIC_NEEDS_LLM = "complaints.needs_llm"
 TOPIC_REVIEW = "complaints.review"
 TOPIC_CLASSIFIED = "complaints.classified"
 TOPIC_RETRY = "complaints.retry"
 TOPIC_DLQ = "complaints.dlq"
 
-ALL_TOPICS = [TOPIC_RAW, TOPIC_NEEDS_LLM, TOPIC_REVIEW, TOPIC_CLASSIFIED, TOPIC_RETRY, TOPIC_DLQ]
+ALL_TOPICS = [TOPIC_RAW, TOPIC_REVIEW, TOPIC_CLASSIFIED, TOPIC_RETRY, TOPIC_DLQ]
 
 # How many times a message has already failed. Kept in a Kafka header (metadata sent
 # alongside the message) rather than in the message itself, so a retried complaint

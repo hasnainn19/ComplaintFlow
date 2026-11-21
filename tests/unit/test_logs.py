@@ -14,7 +14,7 @@ from pipeline.logs import JsonFormatter, log_processed, setup_logging
 
 def make_record(**extra) -> logging.LogRecord:
     record = logging.makeLogRecord(
-        {"name": "test", "levelname": "INFO", "msg": "%s -> %s", "args": ("8123456", "needs_llm")}
+        {"name": "test", "levelname": "INFO", "msg": "%s -> %s", "args": ("8123456", "review")}
     )
     record.__dict__.update(extra)
 
@@ -26,18 +26,18 @@ def test_json_line_has_the_standard_fields():
 
     assert entry["level"] == "INFO"
     assert entry["worker"] == "classifier-worker"
-    assert entry["message"] == "8123456 -> needs_llm"
+    assert entry["message"] == "8123456 -> review"
     assert entry["time"].endswith("+00:00")
 
 
 def test_json_line_includes_extra_fields():
-    record = make_record(complaint_id="8123456", outcome="needs_llm", latency_ms=58, attempt=1)
+    record = make_record(complaint_id="8123456", outcome="review", latency_ms=58, attempt=1)
 
     entry = json.loads(JsonFormatter("classifier-worker").format(record))
 
     assert (entry["complaint_id"], entry["outcome"], entry["latency_ms"], entry["attempt"]) == (
         "8123456",
-        "needs_llm",
+        "review",
         58,
         1,
     )
@@ -86,9 +86,9 @@ def test_http_request_lines_are_hidden_but_warnings_are_kept(restore_logging):
 def test_log_processed_writes_one_line_with_the_message_fields(caplog):
     caplog.set_level(logging.INFO)
 
-    log_processed(logging.getLogger("test"), "8123456", "needs_llm", time.monotonic(), attempt=1)
+    log_processed(logging.getLogger("test"), "8123456", "review", time.monotonic(), attempt=1)
 
     [record] = caplog.records
-    assert record.getMessage().startswith("8123456 -> needs_llm (")
-    assert (record.complaint_id, record.outcome, record.attempt) == ("8123456", "needs_llm", 1)
+    assert record.getMessage().startswith("8123456 -> review (")
+    assert (record.complaint_id, record.outcome, record.attempt) == ("8123456", "review", 1)
     assert record.latency_ms >= 0

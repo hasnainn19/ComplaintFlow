@@ -101,8 +101,8 @@ def test_decode_rejects_an_invalid_message():
         decode(FakeMessage(b'{"complaint_id": "1"}'), ComplaintMessage)
 
 
-def test_there_are_six_distinct_topics():
-    assert len(set(ALL_TOPICS)) == 6
+def test_there_are_five_distinct_topics():
+    assert len(set(ALL_TOPICS)) == 5
 
 
 def test_failed_attempts_reads_the_header():
