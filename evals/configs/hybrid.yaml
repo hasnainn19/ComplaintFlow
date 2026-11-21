@@ -1,8 +1,0 @@
-# The baseline answers when confident, the LLM answers the rest. Built by joining the
-# latest "baseline" and "llm" runs on complaint ID, so it makes no calls of its own
-name: hybrid
-approach: hybrid
-baseline_source: baseline
-llm_source: llm
-baseline_threshold: 0.35
-llm_confidence_threshold: 0.80

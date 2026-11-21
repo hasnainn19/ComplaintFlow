@@ -1,5 +1,0 @@
-# The baseline model answers every complaint
-name: baseline
-approach: baseline
-sample_file: data/processed/eval_sample_1000.parquet
-baseline_model_dir: models/baseline/v1
