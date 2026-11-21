@@ -45,10 +45,13 @@ class Classifier:
     and reuse it for every complaint.
     """
 
-    def __init__(self, session: onnxruntime.InferenceSession, tokenizer: Tokenizer, labels: list[str]):
+    def __init__(
+        self, session: onnxruntime.InferenceSession, tokenizer: Tokenizer, labels: list[str], version: str
+    ):
         self.session = session
         self.tokenizer = tokenizer
         self.labels = labels
+        self.version = version
 
     @classmethod
     def load(cls, model_dir: str | Path, model_file: str = DEFAULT_MODEL_FILE) -> Classifier:
@@ -63,7 +66,7 @@ class Classifier:
             str(model_dir / model_file), providers=["CPUExecutionProvider"]
         )
 
-        return cls(session, tokenizer, metadata["labels"])
+        return cls(session, tokenizer, metadata["labels"], metadata["version"])
 
     def predict(self, narrative: str) -> Prediction:
         encoding = self.tokenizer.encode(narrative)

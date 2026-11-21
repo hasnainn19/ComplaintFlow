@@ -38,7 +38,7 @@ def test_a_pair_label_splits_back_into_its_product_and_issue():
 
 def test_the_highest_scoring_pair_is_predicted_with_its_probability():
     session = StubSession([0.0, np.log(3.0)])
-    classifier = Classifier(session, StubTokenizer(), LABELS)
+    classifier = Classifier(session, StubTokenizer(), LABELS, "classifier-v1")
 
     prediction = classifier.predict("my mortgage payoff was wrong")
 
@@ -50,7 +50,7 @@ def test_the_highest_scoring_pair_is_predicted_with_its_probability():
 def test_the_model_gets_token_ids_and_the_attention_mask_as_one_row():
     session = StubSession([1.0, 0.0])
 
-    Classifier(session, StubTokenizer(), LABELS).predict("a complaint")
+    Classifier(session, StubTokenizer(), LABELS, "classifier-v1").predict("a complaint")
 
     assert session.inputs["input_ids"].tolist() == [[1, 2, 3]]
     assert session.inputs["attention_mask"].tolist() == [[1, 1, 1]]

@@ -25,6 +25,8 @@ def test_defaults_match_local_docker_setup(clean_env):
     assert settings.kafka_bootstrap_servers == "localhost:9092"
     assert settings.database_url.endswith("@localhost:5432/complaintflow")
     assert settings.baseline_confidence_threshold == 0.35
+    assert settings.classifier_model_dir == "models/classifier/v1"
+    assert settings.review_confidence_threshold == 0.30
     assert settings.llm_api_key is None
 
 

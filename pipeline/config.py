@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://complaintflow:complaintflow@localhost:5432/complaintflow"
     baseline_model_dir: str = "models/baseline/v1"
     baseline_confidence_threshold: float = 0.35
+    classifier_model_dir: str = "models/classifier/v1"
+    review_confidence_threshold: float = 0.30
     max_retry_attempts: int = 3
     retry_delays_seconds: str = "5,30,120"
     replay_rate_per_second: float = 5.0

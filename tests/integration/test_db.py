@@ -66,6 +66,27 @@ def test_result_is_saved_once_and_reads_back(conn):
     assert saved.created_at is not None
 
 
+def test_a_classifier_result_for_review_reads_back(conn):
+    db.insert_complaint(conn, make_complaint())
+    result = ResultRecord(
+        complaint_id="8123456",
+        product="Credit card",
+        issue="Fees or interest",
+        decided_by="model",
+        status="needs_review",
+        review_reason="low_confidence",
+        confidence=0.21,
+        model_version="classifier-v1",
+    )
+
+    db.insert_result(conn, result)
+
+    saved = db.get_result(conn, "8123456")
+    assert (saved.decided_by, saved.review_reason, saved.model_version) == ("model", "low_confidence", "classifier-v1")
+    assert saved.confidence == pytest.approx(0.21)
+    assert saved.urgency is None
+
+
 def test_missing_rows_return_none(conn):
     assert db.get_complaint(conn, "does-not-exist") is None
     assert db.get_result(conn, "does-not-exist") is None

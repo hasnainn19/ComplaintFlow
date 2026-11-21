@@ -15,9 +15,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validat
 SCHEMA_VERSION = 1
 
 Urgency = Literal["low", "medium", "high"]
-DecidedBy = Literal["baseline", "llm", "human", "baseline_fallback"]
+DecidedBy = Literal["baseline", "llm", "human", "baseline_fallback", "model"]
 ResultStatus = Literal["done", "needs_review"]
-ReviewReason = Literal["low_llm_confidence", "disagreement", "invalid_output", "llm_unavailable"]
+ReviewReason = Literal["low_llm_confidence", "disagreement", "invalid_output", "llm_unavailable", "low_confidence"]
 
 
 class Message(BaseModel):
@@ -190,6 +190,10 @@ class ResultRecord(BaseModel):
     decided_by: DecidedBy
     status: ResultStatus
     review_reason: ReviewReason | None = None
+
+    # The classifier's probability for the chosen pair, and which model gave it
+    confidence: float | None = None
+    model_version: str | None = None
 
     baseline_product: str | None = None
     baseline_product_conf: float | None = None
