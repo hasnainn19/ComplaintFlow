@@ -26,8 +26,11 @@ dev = [
     "pytest>=9.2.0",
     "testcontainers[postgres]>=4.15.0",
 ]
-transformer = [
+training = [
     "accelerate>=1.16.0",
+    "onnx>=1.23.2",
+    "onnxruntime>=1.32.0",
+    "onnxscript>=0.7.2",
     "torch>=2.14.1",
     "transformers>=5.23.0",
 ]
