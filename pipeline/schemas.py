@@ -10,7 +10,7 @@ import math
 from datetime import date, datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 SCHEMA_VERSION = 1
 
@@ -97,85 +97,7 @@ class EnrichmentRecord(Enrichment):
     created_at: datetime | None = None
 
 
-class LLMOutput(BaseModel):
-    """The fields of an LLM answer, as stored and passed between services."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    product: str
-    issue: str
-    urgency: Urgency
-    urgency_reason: str = Field(max_length=200)
-    summary: str = Field(max_length=300)
-    confidence: float = Field(ge=0.0, le=1.0)
-
-
-class LLMChoice(BaseModel):
-    """The LLM's reply: the number of the chosen option, with the urgency, summary and confidence.
-
-    The number of options is passed in as validation context:
-    LLMChoice.model_validate_json(text, context={"option_count": 7})
-    """
-
-    model_config = ConfigDict(extra="forbid")
-
-    choice: int
-    urgency: Urgency
-    urgency_reason: str = Field(max_length=200)
-    summary: str = Field(max_length=300)
-    confidence: float = Field(ge=0.0, le=1.0)
-
-    @model_validator(mode="after")
-    def check_choice(self, info: ValidationInfo) -> LLMChoice:
-        option_count = (info.context or {}).get("option_count")
-
-        if option_count is None:
-            raise RuntimeError("option_count must be passed as validation context")
-
-        if not 1 <= self.choice <= option_count:
-            raise ValueError(f"choice {self.choice} is not one of the options 1 to {option_count}")
-
-        return self
-
-
-class LLMClassification(LLMOutput):
-    """An LLM answer checked against the baseline's allowed lists, passed in as validation context.
-
-    LLMClassification.model_validate_json(text, context={"allowed_issues": {...}})
-    """
-
-    @model_validator(mode="after")
-    def check_allowed(self, info: ValidationInfo) -> LLMClassification:
-        allowed = (info.context or {}).get("allowed_issues")
-
-        # A missing list is a bug in the caller, not a bad answer from the LLM,
-        # so it is not raised as a ValidationError
-        if allowed is None:
-            raise RuntimeError("allowed_issues must be passed as validation context")
-
-        if self.product not in allowed:
-            raise ValueError(f"unknown product: {self.product!r}")
-        if self.issue not in allowed[self.product]:
-            raise ValueError(f"issue {self.issue!r} is not allowed for product {self.product!r}")
-
-        return self
-
-
-class NeedsLLMMessage(ComplaintMessage):
-    """A complaint the baseline was unsure about, as sent to complaints.needs_llm."""
-
-    baseline: BaselineGuess
-
-
-class ReviewMessage(NeedsLLMMessage):
-    """A complaint waiting for a person, as sent to complaints.review."""
-
-    # None when the LLM gave no valid answer or could not be called
-    llm: LLMOutput | None
-    review_reason: ReviewReason
-
-
-class ReviewRequest(ComplaintMessage):
+class ReviewMessage(ComplaintMessage):
     """A complaint the classifier was unsure about, as sent to complaints.review."""
 
     product: str

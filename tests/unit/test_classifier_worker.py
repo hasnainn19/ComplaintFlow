@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 import pytest
 
 from pipeline.classifier import Prediction
-from pipeline.schemas import ClassifiedEvent, ComplaintMessage, FailedMessage, ReviewRequest
+from pipeline.schemas import ClassifiedEvent, ComplaintMessage, FailedMessage, ReviewMessage
 from workers import classifier_worker as worker
 
 THRESHOLD = 0.30
@@ -134,7 +134,7 @@ def test_unsure_answer_is_saved_and_sent_to_review(db):
     result = db.results["8123456"]
     assert (result.status, result.review_reason) == ("needs_review", "low_confidence")
     assert producer.topics() == ["complaints.review", "complaints.classified"]
-    review = ReviewRequest.model_validate_json(producer.last("complaints.review"))
+    review = ReviewMessage.model_validate_json(producer.last("complaints.review"))
     assert (review.narrative, review.product, review.confidence) == (COMPLAINT.narrative, "Credit card", 0.21)
 
 

@@ -4,28 +4,24 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import subprocess
 import sys
 import time
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
 
-import pandas as pd
 import pytest
 from confluent_kafka import Consumer, Message
 from psycopg import sql
 
 from pipeline import db
-from pipeline.classifiers.baseline import BaselineClassifier
-from pipeline.classifiers.llm import LLMClassifier
+from pipeline.classifier import Prediction
 from pipeline.config import Settings
-from pipeline.embeddings import EMBEDDING_DIM, Embedder, Embeddings
+from pipeline.enricher import Enricher
 from pipeline.kafka import (
     TOPIC_CLASSIFIED,
     TOPIC_DLQ,
-    TOPIC_NEEDS_LLM,
     TOPIC_RAW,
     TOPIC_RETRY,
     TOPIC_REVIEW,
@@ -36,68 +32,55 @@ from pipeline.kafka import (
     send,
 )
 from pipeline.llm_client import LLMReply, OpenAIClient
-from pipeline.schemas import (
-    BaselineGuess,
-    ClassifiedEvent,
-    ComplaintMessage,
-    FailedMessage,
-    NeedsLLMMessage,
-    ReviewMessage,
-)
-from scripts import train_baseline as tb
-from workers import baseline_worker, common, llm_worker, retry_worker
+from pipeline.schemas import ClassifiedEvent, ComplaintMessage, FailedMessage, ReviewMessage
+from workers import classifier_worker, common, enrichment_worker, retry_worker
 
 pytestmark = pytest.mark.integration
 
-# Routing thresholds that force each path: every confidence clears 0, and none can reach 1.01
-ALWAYS_TRUST = 0.0
-NEVER_TRUST = 1.01
+THRESHOLD = 0.30
 
 FAR_FUTURE = datetime(2100, 1, 1, tzinfo=timezone.utc)
 
 REPO_ROOT = Path(__file__).parents[2]
 
-PAIRS = {
-    ("Credit card", "Fees or interest"): "annual fee charged twice on my card statement",
-    ("Mortgage", "Trouble during payment process"): "mortgage payment lost by the servicer escrow",
-}
+REAL_MODEL_DIR = REPO_ROOT / "models" / "classifier" / "v1"
 
 
-@pytest.fixture(scope="module")
-def model_dir(tmp_path_factory) -> Path:
-    """A tiny model trained on the fly, so the tests don't need the real model files."""
+class StubClassifier:
+    """Answers Credit card / Fees or interest with the given confidence, in place of the real model."""
 
-    rows = [
-        {
-            "complaint_id": f"{product}-{i}",
-            "date_received": date(2026, 1, 1) + timedelta(days=i),
-            "narrative": f"{text} complaint number {i}",
-            "product": product,
-            "issue": issue,
-        }
-        for i in range(30)
-        for (product, issue), text in PAIRS.items()
-    ]
-    frame = pd.DataFrame(rows)
+    version = "classifier-v1"
 
-    settings = tb.BaselineSettings(max_features=500, calibration_folds=2, n_jobs=1)
-    directory = tmp_path_factory.mktemp("baseline")
-    tb.save(tb.train(frame, frame, settings), directory)
+    def __init__(self, confidence: float = 0.90):
+        self.confidence = confidence
 
-    return directory
+    def predict(self, narrative: str) -> Prediction:
+        return Prediction(product="Credit card", issue="Fees or interest", confidence=self.confidence)
 
 
-@pytest.fixture(scope="module")
-def classifier(model_dir) -> BaselineClassifier:
-    return BaselineClassifier.load(model_dir)
+class FakeLLMClient:
+    """Replies with a fixed summary and urgency, as JSON like the OpenAI client returns."""
+
+    model = "gpt-6-luna"
+
+    def complete(self, system, user, schema_name, schema) -> LLMReply:
+        text = json.dumps(
+            {
+                "urgency": "medium",
+                "urgency_reason": "A fee was charged twice, but no money is at immediate risk.",
+                "summary": "The customer was charged the annual fee twice.",
+            }
+        )
+
+        return LLMReply(text=text, input_tokens=400, output_tokens=60)
 
 
-def new_complaint() -> ComplaintMessage:
+def new_complaint(narrative: str = "I was charged the annual fee twice on my card statement.") -> ComplaintMessage:
     """A complaint with a fresh ID, so tests sharing the Kafka topics never see each other's messages."""
 
     return ComplaintMessage(
         complaint_id=f"it-{uuid4().hex}",
-        narrative="I was charged the annual fee twice on my card statement.",
+        narrative=narrative,
         source="api",
         enqueued_at=datetime.now(timezone.utc),
     )
@@ -122,6 +105,20 @@ def poll_for(consumer: Consumer, key: str, timeout: float = 30.0) -> Message | N
     return None
 
 
+def publish_and_receive(settings: Settings, complaint: ComplaintMessage) -> Message:
+    """Put the complaint on complaints.raw and read it back, as a worker would."""
+
+    send(make_producer(settings), TOPIC_RAW, complaint.complaint_id, complaint)
+
+    consumer = new_consumer(settings, TOPIC_RAW)
+    message = poll_for(consumer, complaint.complaint_id)
+    consumer.close()
+
+    assert message is not None, "complaint never arrived on complaints.raw"
+
+    return message
+
+
 def count_rows(conn, table: str, complaint_ids: list[str]) -> int:
     """How many rows in this table belong to the given complaints."""
 
@@ -144,19 +141,18 @@ def wait_for_results(conn, complaint_ids: list[str], at_least: int, timeout: flo
         time.sleep(0.2)
 
 
-def start_worker(settings: Settings, model_dir: Path) -> subprocess.Popen:
-    """Run the real baseline worker as its own process, pointed at the test containers."""
+def start_worker(settings: Settings) -> subprocess.Popen:
+    """Run the real classifier worker as its own process, pointed at the test containers."""
 
     env = {
         **os.environ,
         "KAFKA_BOOTSTRAP_SERVERS": settings.kafka_bootstrap_servers,
         "DATABASE_URL": settings.database_url,
-        "BASELINE_MODEL_DIR": str(model_dir),
-        "BASELINE_CONFIDENCE_THRESHOLD": str(ALWAYS_TRUST),
+        "CLASSIFIER_MODEL_DIR": str(REAL_MODEL_DIR),
     }
 
     return subprocess.Popen(
-        [sys.executable, "-m", "workers.baseline_worker"],
+        [sys.executable, "-m", "workers.classifier_worker"],
         cwd=REPO_ROOT,
         env=env,
         stdout=subprocess.DEVNULL,
@@ -164,58 +160,104 @@ def start_worker(settings: Settings, model_dir: Path) -> subprocess.Popen:
     )
 
 
-def test_confident_complaint_is_saved_and_announced(settings, conn, classifier):
+def test_confident_complaint_is_saved_and_announced(settings, conn):
     producer = make_producer(settings)
     complaint = new_complaint()
-    send(producer, TOPIC_RAW, complaint.complaint_id, complaint)
+    message = publish_and_receive(settings, complaint)
 
-    worker = new_consumer(settings, TOPIC_RAW)
-    message = poll_for(worker, complaint.complaint_id)
-    assert message is not None, "complaint never arrived on complaints.raw"
+    outcome = classifier_worker.handle(message, StubClassifier(0.90), conn, producer, THRESHOLD)
 
-    baseline_worker.handle(message, classifier, conn, producer, threshold=ALWAYS_TRUST)
-    commit(worker, message)
-    worker.close()
-
+    assert outcome == "done"
     result = db.get_result(conn, complaint.complaint_id)
-    assert result.decided_by == "baseline"
-    assert (result.product, result.issue) == ("Credit card", "Fees or interest")
+    assert (result.decided_by, result.status, result.model_version) == ("model", "done", "classifier-v1")
+    assert result.confidence == pytest.approx(0.90)
 
     listener = new_consumer(settings, TOPIC_CLASSIFIED)
-    event_message = poll_for(listener, complaint.complaint_id)
+    announced = poll_for(listener, complaint.complaint_id)
     listener.close()
 
-    assert event_message is not None, "no event on complaints.classified"
-    assert decode(event_message, ClassifiedEvent).result == result
+    assert announced is not None, "no event on complaints.classified"
+    assert decode(announced, ClassifiedEvent).result == result
 
 
-def test_unsure_complaint_goes_to_the_llm_topic(settings, conn, classifier):
+def test_unsure_complaint_is_saved_and_sent_to_review(settings, conn):
+    producer = make_producer(settings)
+    complaint = new_complaint()
+    message = publish_and_receive(settings, complaint)
+
+    outcome = classifier_worker.handle(message, StubClassifier(0.12), conn, producer, THRESHOLD)
+
+    assert outcome == "review"
+    assert db.get_result(conn, complaint.complaint_id).review_reason == "low_confidence"
+
+    listener = new_consumer(settings, TOPIC_REVIEW)
+    review = poll_for(listener, complaint.complaint_id)
+    listener.close()
+
+    assert review is not None, "no review message for the unsure answer"
+    assert decode(review, ReviewMessage).confidence == pytest.approx(0.12)
+
+
+def test_both_workers_handle_every_complaint_in_their_own_groups(settings, conn):
     producer = make_producer(settings)
     complaint = new_complaint()
     send(producer, TOPIC_RAW, complaint.complaint_id, complaint)
 
-    worker = new_consumer(settings, TOPIC_RAW)
-    message = poll_for(worker, complaint.complaint_id)
-    assert message is not None, "complaint never arrived on complaints.raw"
+    # Each worker's group reads complaints.raw on its own, so each gets the complaint
+    classifier_group = make_consumer(f"test-classifier-{uuid4().hex}", [TOPIC_RAW], settings)
+    enrichment_group = make_consumer(f"test-enrichment-{uuid4().hex}", [TOPIC_RAW], settings)
 
-    baseline_worker.handle(message, classifier, conn, producer, threshold=NEVER_TRUST)
-    commit(worker, message)
-    worker.close()
+    for_classifier = poll_for(classifier_group, complaint.complaint_id)
+    for_enrichment = poll_for(enrichment_group, complaint.complaint_id)
+    assert for_classifier is not None and for_enrichment is not None
 
+    # The enrichment worker goes first, saving the complaint row its enrichment needs
+    enrichment_worker.handle(for_enrichment, Enricher(FakeLLMClient()), conn, producer, settings)
+    classifier_worker.handle(for_classifier, StubClassifier(), conn, producer, THRESHOLD)
+
+    classifier_group.close()
+    enrichment_group.close()
+
+    assert count_rows(conn, "complaints", [complaint.complaint_id]) == 1
+    assert db.get_result(conn, complaint.complaint_id).decided_by == "model"
+    assert db.get_enrichment(conn, complaint.complaint_id).summary.startswith("The customer")
+
+
+def test_enrichment_is_saved_with_its_cost_and_reused_for_the_same_text(settings, conn):
+    producer = make_producer(settings)
+    enricher = Enricher(FakeLLMClient())
+    first, repeat = new_complaint(), new_complaint()
+
+    first_outcome = enrichment_worker.handle(publish_and_receive(settings, first), enricher, conn, producer, settings)
+    repeat_outcome = enrichment_worker.handle(publish_and_receive(settings, repeat), enricher, conn, producer, settings)
+
+    assert (first_outcome, repeat_outcome) == ("llm", "reused")
+
+    saved = db.get_enrichment(conn, first.complaint_id)
+    assert (saved.urgency, saved.input_tokens, saved.output_tokens) == ("medium", 400, 60)
+    assert saved.cost_usd > 0
+    assert saved.latency_ms is not None
+
+    reused = db.get_enrichment(conn, repeat.complaint_id)
+    assert (reused.summary, reused.input_tokens, reused.cost_usd) == (saved.summary, 0, 0)
+    assert db.llm_calls_today(conn) == 1
+
+
+def test_without_an_api_key_the_complaint_is_left_without_a_summary(settings, conn):
+    # The real client with no key, so the unavailable path is the real one
+    enricher = Enricher(OpenAIClient(api_key=None, model="gpt-6-luna"))
+    complaint = new_complaint()
+
+    outcome = enrichment_worker.handle(
+        publish_and_receive(settings, complaint), enricher, conn, make_producer(settings), settings
+    )
+
+    assert outcome == "unavailable"
     assert db.get_complaint(conn, complaint.complaint_id) is not None
-    assert db.get_result(conn, complaint.complaint_id) is None
-
-    listener = new_consumer(settings, TOPIC_NEEDS_LLM)
-    forwarded = poll_for(listener, complaint.complaint_id)
-    listener.close()
-
-    assert forwarded is not None, "nothing on complaints.needs_llm"
-    sent_on = decode(forwarded, NeedsLLMMessage)
-    assert sent_on.narrative == complaint.narrative
-    assert sent_on.baseline.product == "Credit card"
+    assert db.get_enrichment(conn, complaint.complaint_id) is None
 
 
-def test_crash_before_commit_redelivers_the_message_and_saves_once(settings, conn, classifier):
+def test_crash_before_commit_redelivers_the_message_and_saves_once(settings, conn):
     producer = make_producer(settings)
     complaint = new_complaint()
     send(producer, TOPIC_RAW, complaint.complaint_id, complaint)
@@ -230,7 +272,7 @@ def test_crash_before_commit_redelivers_the_message_and_saves_once(settings, con
     message = poll_for(first, complaint.complaint_id)
     assert message is not None, "complaint never arrived on complaints.raw"
 
-    baseline_worker.handle(message, classifier, conn, producer, threshold=ALWAYS_TRUST)
+    classifier_worker.handle(message, StubClassifier(), conn, producer, THRESHOLD)
     first.close()
 
     # The replacement worker is given the same message again, and processes it again
@@ -239,7 +281,7 @@ def test_crash_before_commit_redelivers_the_message_and_saves_once(settings, con
     assert redelivered is not None, "message was not redelivered after the crash"
     assert redelivered.offset() == message.offset()
 
-    baseline_worker.handle(redelivered, classifier, conn, producer, threshold=ALWAYS_TRUST)
+    assert classifier_worker.handle(redelivered, StubClassifier(), conn, producer, THRESHOLD) == "repeat"
     commit(second, redelivered)
     second.close()
 
@@ -252,7 +294,7 @@ def test_crash_before_commit_redelivers_the_message_and_saves_once(settings, con
     third.close()
 
 
-def test_message_that_always_fails_is_dead_lettered_after_the_last_retry(settings, classifier):
+def test_message_that_always_fails_is_dead_lettered_after_the_last_retry(settings):
     producer = make_producer(settings)
     complaint = new_complaint()
     send(producer, TOPIC_RAW, complaint.complaint_id, complaint)
@@ -261,23 +303,21 @@ def test_message_that_always_fails_is_dead_lettered_after_the_last_retry(setting
     broken_conn = db.connect(settings)
     broken_conn.close()
 
-    baseline = new_consumer(settings, TOPIC_RAW)
+    raw = new_consumer(settings, TOPIC_RAW)
     retries = new_consumer(settings, TOPIC_RETRY)
     last_attempt = settings.max_retry_attempts + 1
 
     # Play both workers' parts in turn: each failure is scheduled for a retry,
     # until the failure after the last retry, which goes to the dead-letter topic
     for attempt in range(1, last_attempt + 1):
-        message = poll_for(baseline, complaint.complaint_id)
+        message = poll_for(raw, complaint.complaint_id)
         assert message is not None, f"attempt {attempt} never arrived on complaints.raw"
 
-        # What the baseline worker's loop does when handle() raises
+        # What the classifier worker's loop does when handle() raises
         with pytest.raises(Exception) as failure:
-            baseline_worker.handle(
-                message, classifier, broken_conn, producer, threshold=ALWAYS_TRUST
-            )
-        assert common.schedule_retry(baseline, producer, message, failure.value, settings)
-        commit(baseline, message)
+            classifier_worker.handle(message, StubClassifier(), broken_conn, producer, THRESHOLD)
+        assert common.schedule_retry(raw, producer, message, failure.value, settings)
+        commit(raw, message)
 
         if attempt == last_attempt:
             break
@@ -292,7 +332,7 @@ def test_message_that_always_fails_is_dead_lettered_after_the_last_retry(setting
         assert retry_worker.handle(retry_message, producer, now=FAR_FUTURE) == 0
         commit(retries, retry_message)
 
-    baseline.close()
+    raw.close()
     retries.close()
 
     dead_letters = new_consumer(settings, TOPIC_DLQ)
@@ -307,9 +347,8 @@ def test_message_that_always_fails_is_dead_lettered_after_the_last_retry(setting
     assert ComplaintMessage.model_validate(failed.message) == complaint
 
 
-def test_worker_killed_mid_replay_loses_nothing_and_saves_nothing_twice(
-    settings, conn, model_dir
-):
+@pytest.mark.skipif(not (REAL_MODEL_DIR / "model.onnx").exists(), reason="needs the trained classifier in models/")
+def test_worker_killed_mid_replay_loses_nothing_and_saves_nothing_twice(settings, conn):
     producer = make_producer(settings)
     complaints = [new_complaint() for _ in range(200)]
     for complaint in complaints:
@@ -317,18 +356,18 @@ def test_worker_killed_mid_replay_loses_nothing_and_saves_nothing_twice(
     ids = [complaint.complaint_id for complaint in complaints]
 
     # Kill the worker outright once it is part way through: no chance to finish or commit
-    first = start_worker(settings, model_dir)
-    done_at_kill = wait_for_results(conn, ids, at_least=20, timeout=60)
+    first = start_worker(settings)
+    done_at_kill = wait_for_results(conn, ids, at_least=20, timeout=90)
     first.kill()
     first.wait()
 
     assert 0 < done_at_kill < len(ids), "the worker was not stopped part way through"
 
     # Kafka hands the dead worker's partitions to the new one only after its session
-    # times out (45 seconds by default), so allow for that wait
-    second = start_worker(settings, model_dir)
+    # times out (45 seconds by default), so allow for that wait as well as the model's
+    second = start_worker(settings)
     try:
-        done = wait_for_results(conn, ids, at_least=len(ids), timeout=120)
+        done = wait_for_results(conn, ids, at_least=len(ids), timeout=180)
     finally:
         second.terminate()
         second.wait()
@@ -336,139 +375,3 @@ def test_worker_killed_mid_replay_loses_nothing_and_saves_nothing_twice(
     assert done == len(ids), f"{len(ids) - done} complaints were lost"
 
     assert count_rows(conn, "complaints", ids) == len(ids)
-
-
-# The LLM worker, with real Kafka and Postgres. OpenAI and Redis are replaced by fakes,
-# so these tests cost nothing and need no API key.
-
-ALLOWED_ISSUES = {product: [issue] for product, issue in PAIRS}
-
-
-class FakeLLMClient:
-    """Always chooses the Credit card / Fees or interest option, as JSON like the OpenAI client returns."""
-
-    model = "gpt-6-luna"
-
-    def __init__(self, confidence: float):
-        self.confidence = confidence
-
-    def complete(self, system, user, schema_name, schema) -> LLMReply:
-        choice = re.search(r"^(\d+)\. product: Credit card \| issue: Fees or interest$", user, re.MULTILINE)
-        text = json.dumps(
-            {
-                "choice": int(choice.group(1)),
-                "urgency": "medium",
-                "urgency_reason": "A fee was charged twice, but no money is at immediate risk.",
-                "summary": "The customer was charged the annual fee twice.",
-                "confidence": self.confidence,
-            }
-        )
-
-        return LLMReply(text=text, input_tokens=2700, output_tokens=110)
-
-
-class FakeEmbedder:
-    def embed(self, texts: list[str]) -> Embeddings:
-        return Embeddings(vectors=[[0.1] * EMBEDDING_DIM for _ in texts], tokens=300)
-
-
-class FakeCache:
-    def get(self, model, narrative, allowed_issues):
-        return None
-
-    def save(self, model, narrative, answer):
-        pass
-
-
-class FakeCounter:
-    def count(self) -> int:
-        return 0
-
-    def add_call(self) -> None:
-        pass
-
-
-def llm_classifier(conn, client, embedder) -> LLMClassifier:
-    # The nearest-example lookup runs against the real training_examples table
-    return LLMClassifier(
-        client, embedder, lambda embedding: db.similar_examples(conn, embedding, 5), ALLOWED_ISSUES
-    )
-
-
-def handle_needs_llm(settings: Settings, conn, classifier: LLMClassifier) -> tuple[str, str]:
-    """Save a complaint, put it on complaints.needs_llm, and run the LLM worker on it.
-
-    Returns the complaint ID and the worker's outcome.
-    """
-
-    complaint = new_complaint()
-    db.insert_complaint(conn, complaint)
-
-    guess = BaselineGuess(
-        product="Credit card",
-        product_confidence=0.70,
-        issue="Fees or interest",
-        issue_confidence=0.40,
-        model_version="baseline-v1",
-    )
-    needs = NeedsLLMMessage(**complaint.model_dump(), baseline=guess)
-
-    producer = make_producer(settings)
-    send(producer, TOPIC_NEEDS_LLM, complaint.complaint_id, needs)
-
-    message = poll_for(new_consumer(settings, TOPIC_NEEDS_LLM), complaint.complaint_id)
-    assert message is not None, "the complaint never arrived on complaints.needs_llm"
-
-    outcome = llm_worker.handle(message, classifier, FakeCache(), FakeCounter(), conn, producer, settings)
-
-    return complaint.complaint_id, outcome
-
-
-def test_llm_answer_is_saved_with_its_cost_and_announced(settings, conn):
-    classifier = llm_classifier(conn, FakeLLMClient(confidence=0.90), FakeEmbedder())
-
-    complaint_id, outcome = handle_needs_llm(settings, conn, classifier)
-
-    assert outcome == "llm"
-    result = db.get_result(conn, complaint_id)
-    assert (result.decided_by, result.status) == ("llm", "done")
-    assert (result.input_tokens, result.output_tokens) == (2700, 110)
-    assert result.cost_usd > 0
-    assert result.latency_ms is not None
-
-    announced = poll_for(new_consumer(settings, TOPIC_CLASSIFIED), complaint_id)
-    assert decode(announced, ClassifiedEvent).result.decided_by == "llm"
-
-
-def test_unsure_llm_answer_is_saved_and_sent_to_review(settings, conn):
-    classifier = llm_classifier(conn, FakeLLMClient(confidence=0.30), FakeEmbedder())
-
-    complaint_id, outcome = handle_needs_llm(settings, conn, classifier)
-
-    assert outcome == "review"
-    assert db.get_result(conn, complaint_id).review_reason == "low_llm_confidence"
-
-    review = poll_for(new_consumer(settings, TOPIC_REVIEW), complaint_id)
-    assert review is not None, "no review message for the unsure answer"
-    assert decode(review, ReviewMessage).llm.confidence == 0.30
-
-
-def test_without_an_api_key_the_baseline_answer_goes_to_review(settings, conn):
-    # The real client and embedder, with no key, so the unavailable path is the real one
-    client = OpenAIClient(api_key=None, model="gpt-6-luna")
-    classifier = llm_classifier(conn, client, Embedder(api_key=None))
-
-    complaint_id, outcome = handle_needs_llm(settings, conn, classifier)
-
-    assert outcome == "baseline_fallback"
-    result = db.get_result(conn, complaint_id)
-    assert (result.decided_by, result.status, result.review_reason) == (
-        "baseline_fallback",
-        "needs_review",
-        "llm_unavailable",
-    )
-    assert result.product == "Credit card"
-
-    review = poll_for(new_consumer(settings, TOPIC_REVIEW), complaint_id)
-    assert review is not None, "no review message for the fallback"
-    assert decode(review, ReviewMessage).llm is None

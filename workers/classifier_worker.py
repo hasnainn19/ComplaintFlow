@@ -38,7 +38,7 @@ from pipeline.kafka import (
     send,
 )
 from pipeline.logs import log_processed, setup_logging
-from pipeline.schemas import ClassifiedEvent, ComplaintMessage, ResultRecord, ReviewRequest
+from pipeline.schemas import ClassifiedEvent, ComplaintMessage, ResultRecord, ReviewMessage
 from pipeline.shutdown import StopRequest
 from workers.common import reconnect, schedule_retry
 
@@ -98,7 +98,7 @@ def handle(
     # Sent before saving: once a result is saved, its review message has gone out,
     # so a repeat that finds the result has nothing left to send
     if needs_review:
-        review = ReviewRequest(
+        review = ReviewMessage(
             **complaint.model_dump(),
             product=prediction.product,
             issue=prediction.issue,

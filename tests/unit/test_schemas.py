@@ -12,11 +12,11 @@ from pipeline.schemas import (
     BaselineGuess,
     ClassifiedEvent,
     ComplaintMessage,
+    Enrichment,
     FailedMessage,
-    LLMClassification,
-    NeedsLLMMessage,
     ResultRecord,
     RetryInfo,
+    ReviewMessage,
 )
 
 NOW = datetime(2026, 11, 20, 15, 4, 5, tzinfo=timezone.utc)
@@ -59,19 +59,17 @@ def test_unknown_fields_are_rejected():
         ComplaintMessage.model_validate(payload)
 
 
-def test_needs_llm_message_carries_the_baseline_guess():
-    guess = BaselineGuess(
+def test_review_message_carries_the_complaint_and_the_prediction():
+    message = ReviewMessage(
+        **make_complaint().model_dump(),
         product="Credit card",
-        product_confidence=0.54,
         issue="Fees or interest",
-        issue_confidence=0.31,
-        model_version="baseline-v1",
+        confidence=0.21,
+        model_version="classifier-v1",
+        review_reason="low_confidence",
     )
 
-    message = NeedsLLMMessage(**make_complaint().model_dump(), baseline=guess)
-
-    assert message.baseline.product == "Credit card"
-    assert NeedsLLMMessage.model_validate_json(message.model_dump_json()) == message
+    assert ReviewMessage.model_validate_json(message.model_dump_json()) == message
 
 
 def test_a_baseline_guess_without_top_pairs_still_reads():
@@ -144,66 +142,27 @@ def test_failed_message_keeps_the_original_unchanged():
     assert ComplaintMessage.model_validate(restored.message) == make_complaint()
 
 
-ALLOWED_ISSUES = {
-    "Credit card": ["Fees or interest", "Problem with a purchase shown on your statement"],
-    "Debt collection": ["Attempts to collect debt not owed"],
-}
-
-
-def llm_answer(**overrides) -> str:
+def enrichment_answer(**overrides) -> str:
     fields = {
-        "product": "Credit card",
-        "issue": "Fees or interest",
         "urgency": "medium",
         "urgency_reason": "A late fee was charged, but no money is at immediate risk.",
         "summary": "The customer was charged a late fee despite paying on time.",
-        "confidence": 0.9,
     }
     fields.update(overrides)
 
     return json.dumps(fields)
 
 
-def parse_llm_answer(text: str) -> LLMClassification:
-    return LLMClassification.model_validate_json(text, context={"allowed_issues": ALLOWED_ISSUES})
+def test_enrichment_answer_is_accepted():
+    enrichment = Enrichment.model_validate_json(enrichment_answer())
+
+    assert enrichment.urgency == "medium"
 
 
-def test_llm_answer_with_allowed_product_and_issue_is_accepted():
-    answer = parse_llm_answer(llm_answer())
-
-    assert answer.product == "Credit card"
-    assert answer.issue == "Fees or interest"
-    assert answer.confidence == 0.9
-
-
-def test_llm_answer_with_unknown_product_is_rejected():
-    with pytest.raises(ValidationError, match="unknown product"):
-        parse_llm_answer(llm_answer(product="Pet insurance"))
-
-
-def test_llm_answer_with_issue_from_another_product_is_rejected():
-    with pytest.raises(ValidationError, match="not allowed for product"):
-        parse_llm_answer(llm_answer(issue="Attempts to collect debt not owed"))
-
-
-@pytest.mark.parametrize("confidence", [-0.1, 1.5])
-def test_llm_answer_with_confidence_out_of_range_is_rejected(confidence):
+@pytest.mark.parametrize(
+    "overrides",
+    [{"urgency": "urgent"}, {"summary": "x" * 301}, {"urgency_reason": "x" * 201}, {"notes": "extra"}],
+)
+def test_invalid_enrichment_answer_is_rejected(overrides):
     with pytest.raises(ValidationError):
-        parse_llm_answer(llm_answer(confidence=confidence))
-
-
-def test_llm_answer_with_extra_field_is_rejected():
-    text = json.dumps({**json.loads(llm_answer()), "notes": "extra"})
-
-    with pytest.raises(ValidationError):
-        parse_llm_answer(text)
-
-
-def test_llm_answer_that_is_not_json_is_rejected():
-    with pytest.raises(ValidationError):
-        parse_llm_answer("The product is Credit card.")
-
-
-def test_llm_answer_without_allowed_lists_is_a_bug_not_a_validation_error():
-    with pytest.raises(RuntimeError, match="allowed_issues"):
-        LLMClassification.model_validate_json(llm_answer())
+        Enrichment.model_validate_json(enrichment_answer(**overrides))

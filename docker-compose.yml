@@ -93,27 +93,16 @@ services:
     ports:
       - "8000:8000"
 
-  baseline-worker:
+  classifier-worker:
     <<: *app
-    command: ["python", "-m", "workers.baseline_worker"]
+    command: ["python", "-m", "workers.classifier_worker"]
     volumes:
       # Model files are not in the image; see docs/decisions.md
       - ./models:/app/models:ro
 
-  llm-worker:
+  enrichment-worker:
     <<: *app
-    command: ["python", "-m", "workers.llm_worker"]
-    # Replaces the shared depends_on, so the shared conditions are repeated here
-    depends_on:
-      kafka-init:
-        condition: service_completed_successfully
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-    volumes:
-      # Read for the allowed products and issues in metadata.json
-      - ./models:/app/models:ro
+    command: ["python", "-m", "workers.enrichment_worker"]
 
   retry-worker:
     <<: *app
