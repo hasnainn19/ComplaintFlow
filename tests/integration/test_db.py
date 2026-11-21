@@ -31,14 +31,10 @@ def make_result(complaint_id: str = "8123456") -> ResultRecord:
         complaint_id=complaint_id,
         product="Credit card",
         issue="Fees or interest",
-        urgency="medium",
-        decided_by="baseline",
+        confidence=0.91,
+        model_version="classifier-v1",
+        decided_by="model",
         status="done",
-        baseline_product="Credit card",
-        baseline_product_conf=0.91,
-        baseline_issue="Fees or interest",
-        baseline_issue_conf=0.42,
-        baseline_version="baseline-v1",
     )
 
 
@@ -59,9 +55,8 @@ def test_result_is_saved_once_and_reads_back(conn):
     assert db.insert_result(conn, make_result()) is False
 
     saved = db.get_result(conn, "8123456")
-    assert saved.product == "Credit card"
-    assert saved.baseline_product_conf == pytest.approx(0.91)
-    assert saved.cost_usd == 0.0
+    assert (saved.product, saved.model_version) == ("Credit card", "classifier-v1")
+    assert saved.confidence == pytest.approx(0.91)
     assert saved.created_at is not None
 
 
@@ -83,7 +78,6 @@ def test_a_classifier_result_for_review_reads_back(conn):
     saved = db.get_result(conn, "8123456")
     assert (saved.decided_by, saved.review_reason, saved.model_version) == ("model", "low_confidence", "classifier-v1")
     assert saved.confidence == pytest.approx(0.21)
-    assert saved.urgency is None
 
 
 def test_missing_rows_return_none(conn):
@@ -101,8 +95,8 @@ def test_database_rejects_an_invalid_status(conn):
 
     with pytest.raises(psycopg.errors.CheckViolation):
         conn.execute(
-            "INSERT INTO results (complaint_id, product, issue, decided_by, status) "
-            "VALUES ('8123456', 'Credit card', 'Fees', 'baseline', 'finished')"
+            "INSERT INTO results (complaint_id, product, issue, confidence, model_version, decided_by, status) "
+            "VALUES ('8123456', 'Credit card', 'Fees', 0.9, 'classifier-v1', 'model', 'finished')"
         )
 
 

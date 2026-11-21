@@ -76,14 +76,15 @@ def test_classified_event_wraps_a_result():
         complaint_id="8123456",
         product="Credit card",
         issue="Fees or interest",
-        decided_by="baseline",
+        confidence=0.91,
+        model_version="classifier-v1",
+        decided_by="model",
         status="done",
     )
 
     event = ClassifiedEvent(complaint_id="8123456", event="created", result=result)
 
     assert ClassifiedEvent.model_validate_json(event.model_dump_json()) == event
-    assert event.result.cost_usd == 0.0
 
 
 def test_failed_message_keeps_the_original_unchanged():

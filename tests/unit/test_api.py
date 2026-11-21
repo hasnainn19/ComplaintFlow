@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api import main
-from pipeline.schemas import ComplaintMessage, ResultRecord
+from pipeline.schemas import ComplaintMessage, EnrichmentRecord, ResultRecord
 
 NARRATIVE = "I was charged a late fee even though I paid on time."
 
@@ -40,6 +40,7 @@ class FakeApp:
         self.saved = saved
         self.complaints = {}
         self.results = {}
+        self.enrichments = {}
 
 
 @pytest.fixture
@@ -63,6 +64,7 @@ def make_app(monkeypatch):
         app = FakeApp(TestClient(main.app), producer, saved)
         monkeypatch.setattr(main, "get_complaint", lambda conn, cid: app.complaints.get(cid))
         monkeypatch.setattr(main, "get_result", lambda conn, cid: app.results.get(cid))
+        monkeypatch.setattr(main, "get_enrichment", lambda conn, cid: app.enrichments.get(cid))
 
         return app
 
@@ -178,6 +180,20 @@ def stored_complaint(complaint_id: str = "8123456") -> dict:
     }
 
 
+def make_enrichment(complaint_id: str = "8123456") -> EnrichmentRecord:
+    return EnrichmentRecord(
+        complaint_id=complaint_id,
+        narrative_hash="abc",
+        urgency="medium",
+        urgency_reason="A fee was charged, but no money is at immediate risk.",
+        summary="The customer was charged a late fee despite paying on time.",
+        llm_model="gpt-6-luna",
+        input_tokens=400,
+        output_tokens=60,
+        cost_usd=0.00007,
+    )
+
+
 def test_get_unknown_complaint_returns_404(make_app):
     response = make_app().client.get("/complaints/does-not-exist")
 
@@ -203,12 +219,10 @@ def test_get_complaint_with_a_result_shows_it(make_app):
         complaint_id="8123456",
         product="Credit card",
         issue="Fees or interest",
-        decided_by="baseline",
+        confidence=0.88,
+        model_version="classifier-v1",
+        decided_by="model",
         status="done",
-        baseline_product_conf=0.95,
-        baseline_issue_conf=0.88,
-        baseline_version="baseline-v1",
-        cost_usd=0.0,
         created_at=datetime(2026, 11, 16, 2, 0, 1, tzinfo=timezone.utc),
     )
 
@@ -219,10 +233,25 @@ def test_get_complaint_with_a_result_shows_it(make_app):
     assert (result["product"], result["issue"], result["decided_by"]) == (
         "Credit card",
         "Fees or interest",
-        "baseline",
+        "model",
     )
-    assert result["baseline_issue_confidence"] == 0.88
+    assert result["confidence"] == 0.88
     assert result["decided_at"].startswith("2026-11-16T02:00:01")
+    assert body["enrichment"] is None
+
+
+def test_get_complaint_with_an_enrichment_shows_its_summary_and_urgency(make_app):
+    app = make_app()
+    app.complaints["8123456"] = stored_complaint()
+    app.enrichments["8123456"] = make_enrichment()
+
+    body = app.client.get("/complaints/8123456").json()
+
+    assert body["enrichment"] == {
+        "urgency": "medium",
+        "urgency_reason": "A fee was charged, but no money is at immediate risk.",
+        "summary": "The customer was charged a late fee despite paying on time.",
+    }
 
 
 def test_get_complaint_never_returns_internal_fields(make_app):
@@ -232,13 +261,15 @@ def test_get_complaint_never_returns_internal_fields(make_app):
         complaint_id="8123456",
         product="Credit card",
         issue="Fees or interest",
-        decided_by="llm",
+        confidence=0.88,
+        model_version="classifier-v1",
+        decided_by="model",
         status="done",
-        input_tokens=900,
-        cost_usd=0.002,
     )
+    app.enrichments["8123456"] = make_enrichment()
 
     body = app.client.get("/complaints/8123456").json()
 
     assert "true_product" not in body and "true_issue" not in body
-    assert "cost_usd" not in body["result"] and "input_tokens" not in body["result"]
+    assert "model_version" not in body["result"]
+    assert "cost_usd" not in body["enrichment"] and "input_tokens" not in body["enrichment"]

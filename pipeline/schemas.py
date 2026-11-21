@@ -14,9 +14,9 @@ from pydantic import BaseModel, ConfigDict, Field
 SCHEMA_VERSION = 1
 
 Urgency = Literal["low", "medium", "high"]
-DecidedBy = Literal["baseline", "llm", "human", "baseline_fallback", "model"]
+DecidedBy = Literal["model", "human"]
 ResultStatus = Literal["done", "needs_review"]
-ReviewReason = Literal["low_llm_confidence", "disagreement", "invalid_output", "llm_unavailable", "low_confidence"]
+ReviewReason = Literal["low_confidence"]
 
 
 class Message(BaseModel):
@@ -83,30 +83,15 @@ class ResultRecord(BaseModel):
     complaint_id: str
     product: str
     issue: str
-    urgency: Urgency | None = None
-    urgency_reason: str | None = None
-    summary: str | None = None
+
+    # The classifier's probability for the chosen pair, and which model gave it
+    confidence: float = Field(ge=0.0, le=1.0)
+    model_version: str
 
     decided_by: DecidedBy
     status: ResultStatus
     review_reason: ReviewReason | None = None
 
-    # The classifier's probability for the chosen pair, and which model gave it
-    confidence: float | None = None
-    model_version: str | None = None
-
-    baseline_product: str | None = None
-    baseline_product_conf: float | None = None
-    baseline_issue: str | None = None
-    baseline_issue_conf: float | None = None
-    baseline_version: str | None = None
-
-    llm_model: str | None = None
-    llm_confidence: float | None = None
-    input_tokens: int | None = None
-    output_tokens: int | None = None
-
-    cost_usd: float = 0.0
     latency_ms: int | None = None
 
     created_at: datetime | None = None

@@ -1,4 +1,4 @@
-"""PostgreSQL connection and queries for complaints and results."""
+"""PostgreSQL connection and queries for complaints, results and enrichments."""
 
 from __future__ import annotations
 

@@ -35,7 +35,7 @@ TEST_KAFKA_PORT = 19092
 def database_url():
     """Start a PostgreSQL with the same image as docker-compose.yml and run every migration in order."""
 
-    with PostgresContainer("pgvector/pgvector:0.8.2-pg18", driver=None) as postgres:
+    with PostgresContainer("postgres:18", driver=None) as postgres:
         url = postgres.get_connection_url()
 
         with psycopg.connect(url, autocommit=True) as conn:
@@ -52,7 +52,7 @@ def conn(database_url):
     with db.connect(Settings(_env_file=None, database_url=database_url)) as connection:
         yield connection
 
-        connection.execute("TRUNCATE reviews, results, enrichments, complaints, training_examples")
+        connection.execute("TRUNCATE reviews, results, enrichments, complaints")
 
 
 @pytest.fixture(scope="session")

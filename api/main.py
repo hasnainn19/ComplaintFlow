@@ -22,11 +22,12 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from pipeline.config import get_settings
-from pipeline.db import connect, get_complaint, get_result, insert_complaint
+from pipeline.db import connect, get_complaint, get_enrichment, get_result, insert_complaint
 from pipeline.kafka import TOPIC_RAW, KafkaDeliveryError, make_producer, send
 from pipeline.schemas import (
     ComplaintMessage,
     DecidedBy,
+    EnrichmentRecord,
     ResultRecord,
     ResultStatus,
     ReviewReason,
@@ -89,19 +90,22 @@ class ComplaintAccepted(BaseModel):
 
 
 class ResultOut(BaseModel):
-    """The classification as shown to callers; costs and token counts stay internal."""
+    """The classification as shown to callers."""
 
     product: str
     issue: str
-    urgency: Urgency | None = None
-    urgency_reason: str | None = None
-    summary: str | None = None
+    confidence: float
     decided_by: DecidedBy
     review_reason: ReviewReason | None = None
-    baseline_product_confidence: float | None = None
-    baseline_issue_confidence: float | None = None
-    llm_confidence: float | None = None
     decided_at: datetime | None = None
+
+
+class EnrichmentOut(BaseModel):
+    """The LLM's summary and urgency as shown to callers; costs and token counts stay internal."""
+
+    urgency: Urgency
+    urgency_reason: str
+    summary: str
 
 
 class ComplaintOut(BaseModel):
@@ -114,21 +118,26 @@ class ComplaintOut(BaseModel):
     received_at: datetime
     status: Literal["queued"] | ResultStatus
     result: ResultOut | None = None
+    # None until the enrichment worker has saved one, or if it never will (daily cap, LLM unavailable)
+    enrichment: EnrichmentOut | None = None
 
 
 def to_result_out(result: ResultRecord) -> ResultOut:
     return ResultOut(
         product=result.product,
         issue=result.issue,
-        urgency=result.urgency,
-        urgency_reason=result.urgency_reason,
-        summary=result.summary,
+        confidence=result.confidence,
         decided_by=result.decided_by,
         review_reason=result.review_reason,
-        baseline_product_confidence=result.baseline_product_conf,
-        baseline_issue_confidence=result.baseline_issue_conf,
-        llm_confidence=result.llm_confidence,
         decided_at=result.updated_at or result.created_at,
+    )
+
+
+def to_enrichment_out(enrichment: EnrichmentRecord) -> EnrichmentOut:
+    return EnrichmentOut(
+        urgency=enrichment.urgency,
+        urgency_reason=enrichment.urgency_reason,
+        summary=enrichment.summary,
     )
 
 
@@ -210,13 +219,14 @@ def submit_complaint(
 def get_complaint_status(
     complaint_id: str, conn: psycopg.Connection = Depends(get_conn)
 ) -> ComplaintOut:
-    """A complaint and its classification. Status is "queued" until a result is saved."""
+    """A complaint, its classification and its summary. Status is "queued" until a result is saved."""
 
     complaint = get_complaint(conn, complaint_id)
     if complaint is None:
         raise HTTPException(status_code=404, detail="Complaint not found")
 
     result = get_result(conn, complaint_id)
+    enrichment = get_enrichment(conn, complaint_id)
 
     # Fields are copied one by one so the CFPB labels kept for evaluation are never returned
     return ComplaintOut(
@@ -229,4 +239,5 @@ def get_complaint_status(
         received_at=complaint["received_at"],
         status=result.status if result else "queued",
         result=to_result_out(result) if result else None,
+        enrichment=to_enrichment_out(enrichment) if enrichment else None,
     )
