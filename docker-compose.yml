@@ -8,7 +8,6 @@ x-app: &app
   environment:
     KAFKA_BOOTSTRAP_SERVERS: kafka:9093
     DATABASE_URL: postgresql://complaintflow:complaintflow@postgres:5432/complaintflow
-    REDIS_URL: redis://redis:6379/0
     LOG_FORMAT: json
   depends_on:
     kafka-init:
@@ -65,16 +64,6 @@ services:
       - ./migrations:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U complaintflow -d complaintflow"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
-  redis:
-    image: redis:8.10.2
-    ports:
-      - "6379:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 5s
       retries: 10

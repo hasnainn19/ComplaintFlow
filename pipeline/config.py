@@ -31,8 +31,7 @@ class Settings(BaseSettings):
     replay_rate_per_second: float = 5.0
     log_format: Literal["text", "json"] = "text"
 
-    # LLM and cache
-    redis_url: str = "redis://localhost:6379/0"
+    # LLM
     llm_model: str = "gpt-6-luna"
     llm_api_key: SecretStr | None = None
 
