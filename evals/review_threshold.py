@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from evals import metrics
-from evals.run import RESULTS_DIR, git_commit
+from evals.run import RESULTS_DIR, git_commit, latest_classifier_result
 from pipeline.config import Settings
 
 # 0.00 sends nothing to review; above 0.95 almost every answer would go
@@ -47,16 +47,6 @@ CHART_FILE = "accuracy-against-review-rate.png"
 
 # Thresholds below this send almost nothing to review, so their points sit too close together to label
 FIRST_LABELLED = 0.3
-
-
-def latest_classifier_result(results_dir: Path = RESULTS_DIR) -> Path:
-    """The newest saved classifier run; the time in each file name sorts in order."""
-
-    paths = sorted(results_dir.glob("classifier-*.json"))
-    if not paths:
-        raise FileNotFoundError(f"No saved classifier run in {results_dir}")
-
-    return paths[-1]
 
 
 def scores_at(rows: list[dict[str, Any]], threshold: float) -> dict[str, Any]:

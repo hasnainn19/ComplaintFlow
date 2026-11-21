@@ -108,6 +108,16 @@ def build_result(config: EvalConfig, rows: list[dict[str, Any]]) -> dict[str, An
     }
 
 
+def latest_classifier_result(results_dir: Path = RESULTS_DIR) -> Path:
+    """The newest saved classifier run; the time in each file name sorts in order."""
+
+    paths = sorted(results_dir.glob("classifier-*.json"))
+    if not paths:
+        raise FileNotFoundError(f"No saved classifier run in {results_dir}")
+
+    return paths[-1]
+
+
 def save_result(result: dict[str, Any], results_dir: Path = RESULTS_DIR) -> Path:
     """Write the result as <name>-<time>.json; the time in the name keeps every run."""
 

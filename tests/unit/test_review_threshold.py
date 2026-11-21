@@ -56,18 +56,6 @@ def test_sweep_goes_from_the_lowest_threshold_up():
     assert "0.20" in rt.format_table(table)
 
 
-def test_latest_classifier_result_is_the_newest_file(tmp_path):
-    names = [
-        "classifier-2026-11-20T00-00-00Z.json",
-        "classifier-2026-11-21T00-00-00Z.json",
-        "llm-2026-11-22T00-00-00Z.json",
-    ]
-    for name in names:
-        (tmp_path / name).write_text("{}")
-
-    assert rt.latest_classifier_result(tmp_path).name == "classifier-2026-11-21T00-00-00Z.json"
-
-
 def test_chart_is_saved(tmp_path):
     pytest.importorskip("matplotlib")
 

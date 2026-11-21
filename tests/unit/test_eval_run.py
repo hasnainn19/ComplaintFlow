@@ -79,3 +79,15 @@ def test_limit_takes_the_first_complaints(tmp_path):
     config = EvalConfig(name="classifier", approach="classifier", sample_file=sample_file, limit=2)
 
     assert len(run.load_sample(config)) == 2
+
+
+def test_latest_classifier_result_is_the_newest_file(tmp_path):
+    names = [
+        "classifier-2026-11-20T00-00-00Z.json",
+        "classifier-2026-11-21T00-00-00Z.json",
+        "llm-2026-11-22T00-00-00Z.json",
+    ]
+    for name in names:
+        (tmp_path / name).write_text("{}")
+
+    assert run.latest_classifier_result(tmp_path).name == "classifier-2026-11-21T00-00-00Z.json"
