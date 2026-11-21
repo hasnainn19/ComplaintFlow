@@ -238,23 +238,27 @@ wheels = [
 name = "complaintflow"
 version = "0.1.0"
 source = { virtual = "." }
+default-groups = ["data", "dev"]
 dependencies = [
     { name = "confluent-kafka" },
     { name = "fastapi" },
-    { name = "matplotlib" },
+    { name = "numpy" },
     { name = "onnxruntime" },
     { name = "openai" },
-    { name = "pandas" },
     { name = "psycopg", extra = ["binary"] },
-    { name = "pyarrow" },
     { name = "pydantic-settings" },
     { name = "pyyaml" },
-    { name = "scikit-learn" },
     { name = "tokenizers" },
     { name = "uvicorn" },
 ]
 
 [package.dev-dependencies]
+data = [
+    { name = "matplotlib" },
+    { name = "pandas" },
+    { name = "pyarrow" },
+    { name = "scikit-learn" },
+]
 dev = [
     { name = "httpx2" },
     { name = "pytest" },
@@ -274,20 +278,23 @@ training = [
 requires-dist = [
     { name = "confluent-kafka", specifier = ">=2.16.1" },
     { name = "fastapi", specifier = ">=0.163.1" },
-    { name = "matplotlib", specifier = ">=3.11.2" },
+    { name = "numpy", specifier = ">=2.5.4" },
     { name = "onnxruntime", specifier = ">=1.32.0" },
     { name = "openai", specifier = ">=3.52.0" },
-    { name = "pandas", specifier = ">=3.1.1" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.3.9" },
-    { name = "pyarrow", specifier = ">=26.0.1" },
     { name = "pydantic-settings", specifier = ">=2.16.3" },
     { name = "pyyaml", specifier = ">=6.0.3" },
-    { name = "scikit-learn", specifier = ">=1.9.1" },
     { name = "tokenizers", specifier = ">=0.23.3" },
     { name = "uvicorn", specifier = ">=0.54.0" },
 ]
 
 [package.metadata.requires-dev]
+data = [
+    { name = "matplotlib", specifier = ">=3.11.2" },
+    { name = "pandas", specifier = ">=3.1.1" },
+    { name = "pyarrow", specifier = ">=26.0.1" },
+    { name = "scikit-learn", specifier = ">=1.9.1" },
+]
 dev = [
     { name = "httpx2", specifier = ">=2.16.0" },
     { name = "pytest", specifier = ">=9.2.0" },

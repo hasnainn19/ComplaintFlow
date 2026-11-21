@@ -7,15 +7,12 @@ requires-python = ">=3.12"
 dependencies = [
     "confluent-kafka>=2.16.1",
     "fastapi>=0.163.1",
-    "matplotlib>=3.11.2",
+    "numpy>=2.5.4",
     "onnxruntime>=1.32.0",
     "openai>=3.52.0",
-    "pandas>=3.1.1",
     "psycopg[binary]>=3.3.9",
-    "pyarrow>=26.0.1",
     "pydantic-settings>=2.16.3",
     "pyyaml>=6.0.3",
-    "scikit-learn>=1.9.1",
     "tokenizers>=0.23.3",
     "uvicorn>=0.54.0",
 ]
@@ -25,6 +22,13 @@ dev = [
     "httpx2>=2.16.0",
     "pytest>=9.2.0",
     "testcontainers[postgres]>=4.15.0",
+]
+# Data preparation, replay, training and evaluation; the API and workers do not need these
+data = [
+    "matplotlib>=3.11.2",
+    "pandas>=3.1.1",
+    "pyarrow>=26.0.1",
+    "scikit-learn>=1.9.1",
 ]
 training = [
     "accelerate>=1.16.0",
@@ -45,6 +49,10 @@ explicit = true
 name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
 explicit = true
+
+[tool.uv]
+# uv sync installs these groups unless told otherwise; the Docker image leaves them out
+default-groups = ["dev", "data"]
 
 [tool.uv.sources]
 torch = [

@@ -1,9 +1,6 @@
 # One image for the API and the workers; docker-compose.yml sets the command for each container.
 FROM python:3.12-slim
 
-# uv installs the exact package versions pinned in uv.lock
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /bin/uv
-
 WORKDIR /app
 
 # Use the image's own Python rather than downloading one
@@ -12,9 +9,12 @@ ENV UV_PYTHON_DOWNLOADS=never \
     UV_LINK_MODE=copy
 
 # Dependencies are installed before the code is copied, so a code change
-# rebuilds in seconds instead of reinstalling every package
+# rebuilds in seconds instead of reinstalling every package. uv installs the exact
+# versions pinned in uv.lock, without the dev and data groups, and is only mounted
+# for this step, so it is not left in the image.
 COPY pyproject.toml uv.lock .python-version ./
-RUN uv sync --locked --no-dev --no-install-project
+RUN --mount=from=ghcr.io/astral-sh/uv:latest,source=/uv,target=/bin/uv \
+    uv sync --locked --no-default-groups --no-install-project
 
 COPY . .
 
