@@ -175,6 +175,16 @@ class ReviewMessage(NeedsLLMMessage):
     review_reason: ReviewReason
 
 
+class ReviewRequest(ComplaintMessage):
+    """A complaint the classifier was unsure about, as sent to complaints.review."""
+
+    product: str
+    issue: str
+    confidence: float = Field(ge=0.0, le=1.0)
+    model_version: str
+    review_reason: ReviewReason
+
+
 class ResultRecord(BaseModel):
     """One row of the results table."""
 
