@@ -100,7 +100,7 @@ c17cefcac239802fcf938ec38bd8b014d391a91316032ce2528dbc690159d53d  val.parquet
 
 ## Baseline model results (validation set, run 2026-11-15)
 
-`scripts/train_baseline.py`, model version `baseline-v1`, trained on 97,407 complaints (2026-01-01 to 2026-06-07) and measured on the 11,932 validation complaints. Training took about 8 minutes. Full numbers are in `models/baseline/v1/val_metrics.json`.
+`scripts/train_baseline.py` (since removed; the code is kept under the git tag `hybrid-pipeline`), model version `baseline-v1`, trained on 97,407 complaints (2026-01-01 to 2026-06-07) and measured on the 11,932 validation complaints. Training took about 8 minutes. Full numbers are in `models/baseline/v1/val_metrics.json`.
 
 | Model | Classes | Accuracy | Macro-F1 | Share with confidence >= 0.80 | Accuracy of those |
 | --- | --- | --- | --- | --- | --- |

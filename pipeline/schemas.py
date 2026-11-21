@@ -6,7 +6,6 @@ instead of silently misread.
 
 from __future__ import annotations
 
-import math
 from datetime import date, datetime
 from typing import Any, Literal
 
@@ -39,37 +38,6 @@ class ComplaintMessage(Message):
     tags: list[str] = Field(default_factory=list)
     source: Literal["replay", "api"]
     enqueued_at: datetime
-
-
-class ProductIssuePair(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    product: str
-    issue: str
-
-
-class BaselineGuess(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    product: str
-    product_confidence: float = Field(ge=0.0, le=1.0)
-    issue: str
-    issue_confidence: float = Field(ge=0.0, le=1.0)
-    model_version: str
-    # The highest-scoring allowed pairs, best first, so the LLM can choose among them.
-    # Empty in messages sent before this field existed.
-    top_pairs: list[ProductIssuePair] = Field(default_factory=list)
-
-    @property
-    def confidence(self) -> float:
-        """One confidence for the whole answer: the geometric mean of the product and issue confidence.
-
-        Both parts count, so a shaky product lowers it as much as a shaky issue, and a
-        very sure part can make up for a less sure one. It equals the two confidences
-        when they are the same, so it reads like a confidence.
-        """
-
-        return math.sqrt(self.product_confidence * self.issue_confidence)
 
 
 class Enrichment(BaseModel):

@@ -22,10 +22,10 @@ def make_record(**extra) -> logging.LogRecord:
 
 
 def test_json_line_has_the_standard_fields():
-    entry = json.loads(JsonFormatter("baseline-worker").format(make_record()))
+    entry = json.loads(JsonFormatter("classifier-worker").format(make_record()))
 
     assert entry["level"] == "INFO"
-    assert entry["worker"] == "baseline-worker"
+    assert entry["worker"] == "classifier-worker"
     assert entry["message"] == "8123456 -> needs_llm"
     assert entry["time"].endswith("+00:00")
 
@@ -33,7 +33,7 @@ def test_json_line_has_the_standard_fields():
 def test_json_line_includes_extra_fields():
     record = make_record(complaint_id="8123456", outcome="needs_llm", latency_ms=58, attempt=1)
 
-    entry = json.loads(JsonFormatter("baseline-worker").format(record))
+    entry = json.loads(JsonFormatter("classifier-worker").format(record))
 
     assert (entry["complaint_id"], entry["outcome"], entry["latency_ms"], entry["attempt"]) == (
         "8123456",
@@ -50,7 +50,7 @@ def test_json_line_includes_the_traceback_of_an_error():
         record = make_record()
         record.exc_info = sys.exc_info()
 
-    entry = json.loads(JsonFormatter("baseline-worker").format(record))
+    entry = json.loads(JsonFormatter("classifier-worker").format(record))
 
     assert "ValueError: database down" in entry["error"]
 
@@ -69,7 +69,7 @@ def restore_logging():
     ("log_format", "formatter_type"), [("json", JsonFormatter), ("text", logging.Formatter)]
 )
 def test_setup_logging_uses_the_chosen_format(restore_logging, log_format, formatter_type):
-    setup_logging("baseline-worker", log_format)
+    setup_logging("classifier-worker", log_format)
 
     [handler] = logging.root.handlers
     assert type(handler.formatter) is formatter_type

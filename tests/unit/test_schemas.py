@@ -9,7 +9,6 @@ import pytest
 from pydantic import ValidationError
 
 from pipeline.schemas import (
-    BaselineGuess,
     ClassifiedEvent,
     ComplaintMessage,
     Enrichment,
@@ -70,45 +69,6 @@ def test_review_message_carries_the_complaint_and_the_prediction():
     )
 
     assert ReviewMessage.model_validate_json(message.model_dump_json()) == message
-
-
-def test_a_baseline_guess_without_top_pairs_still_reads():
-    payload = {
-        "product": "Credit card",
-        "product_confidence": 0.54,
-        "issue": "Fees or interest",
-        "issue_confidence": 0.31,
-        "model_version": "baseline-v1",
-    }
-
-    assert BaselineGuess.model_validate(payload).top_pairs == []
-
-
-@pytest.mark.parametrize(
-    ("product_confidence", "issue_confidence", "expected"),
-    [(0.9, 0.4, 0.6), (0.7, 0.7, 0.7)],
-)
-def test_baseline_confidence_is_the_geometric_mean(product_confidence, issue_confidence, expected):
-    guess = BaselineGuess(
-        product="Credit card",
-        product_confidence=product_confidence,
-        issue="Fees or interest",
-        issue_confidence=issue_confidence,
-        model_version="baseline-v1",
-    )
-
-    assert guess.confidence == pytest.approx(expected)
-
-
-def test_confidence_must_be_between_zero_and_one():
-    with pytest.raises(ValidationError):
-        BaselineGuess(
-            product="Credit card",
-            product_confidence=1.2,
-            issue="Fees or interest",
-            issue_confidence=0.3,
-            model_version="baseline-v1",
-        )
 
 
 def test_classified_event_wraps_a_result():

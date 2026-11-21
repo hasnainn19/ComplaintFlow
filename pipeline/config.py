@@ -24,8 +24,6 @@ class Settings(BaseSettings):
     # Kafka, database and pipeline
     kafka_bootstrap_servers: str = "localhost:9092"
     database_url: str = "postgresql://complaintflow:complaintflow@localhost:5432/complaintflow"
-    baseline_model_dir: str = "models/baseline/v1"
-    baseline_confidence_threshold: float = 0.35
     classifier_model_dir: str = "models/classifier/v1"
     review_confidence_threshold: float = 0.30
     max_retry_attempts: int = 3

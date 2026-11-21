@@ -1,1 +1,1 @@
-"""Shared code: schemas, classifiers, Kafka and database helpers."""
+"""Shared code: schemas, the classifier and enricher, Kafka and database helpers."""
