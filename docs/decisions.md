@@ -2,6 +2,12 @@
 
 Every change to a "starting value" from the spec's Decisions table, and every answered open question, gets a dated entry here: what changed and why. Newest first.
 
+## 2026-11-22
+
+- **Replaying 1,000 test complaints left a result for every one** and lost none. 808 have a summary: 300 from the previous day and 508 from this day's 500 LLM calls plus 8 reused answers for repeated text. 188 hit the daily cap and 4 had no valid answer, which is how the enrichment worker is meant to behave.
+- **The CI eval check fails when it should.** Pull request #1, closed without merging, cut every complaint to 16 tokens. The check failed on all three counts (product accuracy 0.835 to 0.625, issue 0.585 to 0.310, 41.5% of answers matching the saved run) and marked the pull request as failing.
+- **The enrichment prompt now states the length limits** (summary under 300 characters, urgency reason under 200), which `Enrichment` already checked. All 4 answers without a valid summary in the replay were summaries over 300 characters on both tries; before, the model only learned the limit from the error message on the retry. A call that never gives a valid answer is not saved, so it does not count towards the daily cap, although it was paid for; at under 1% of calls this is a small difference.
+
 ## 2026-11-21
 
 - **The classifier is published on Hugging Face and pinned to one commit.** `models/classifier/v1` is uploaded with a model card to the public repo `hasnainn19/complaintflow-classifier`. `scripts/download_classifier.py` fetches the three files the worker runs (the ONNX model, the tokenizer and `metadata.json`) at `CLASSIFIER_REVISION`, currently `e6728d0`, with no token. CI and the deployment both use the pinned commit, not the latest upload: what CI tests is exactly what runs, a model change shows up in git as a one-line change, and it is tested before it is used. To upgrade, upload the new model, run the full evaluation with it, commit the result and the new revision.
