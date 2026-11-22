@@ -59,7 +59,7 @@ class Classifier:
         metadata = json.loads((model_dir / "metadata.json").read_text())
 
         tokenizer = Tokenizer.from_file(str(model_dir / "tokenizer.json"))
-        tokenizer.enable_truncation(max_length=metadata["settings"]["max_length"])
+        tokenizer.enable_truncation(max_length=16)
         tokenizer.no_padding()
 
         session = onnxruntime.InferenceSession(
