@@ -1,10 +1,10 @@
-"""Unit tests for evals/review_threshold.py, on hand-made classifier rows."""
+"""Unit tests for evals/confidence_threshold.py, on hand-made classifier rows."""
 
 from __future__ import annotations
 
 import pytest
 
-from evals import review_threshold as rt
+from evals import confidence_threshold as ct
 
 
 def row(complaint_id: str, confidence: float, correct: bool) -> dict:
@@ -23,7 +23,7 @@ ROWS = [row("1", 0.10, False), row("2", 0.25, False), row("3", 0.60, True), row(
 
 
 def test_answers_below_the_threshold_count_as_reviewed():
-    scores = rt.scores_at(ROWS, 0.30)
+    scores = ct.scores_at(ROWS, 0.30)
 
     assert scores["review_rate"] == 0.5
     assert scores["kept_issue_accuracy"] == 1.0
@@ -31,11 +31,11 @@ def test_answers_below_the_threshold_count_as_reviewed():
 
 
 def test_an_answer_at_the_threshold_is_kept():
-    assert rt.scores_at(ROWS, 0.25)["review_rate"] == 0.25
+    assert ct.scores_at(ROWS, 0.25)["review_rate"] == 0.25
 
 
 def test_with_nothing_reviewed_the_reviewed_accuracy_is_missing():
-    scores = rt.scores_at(ROWS, 0.0)
+    scores = ct.scores_at(ROWS, 0.0)
 
     assert scores["review_rate"] == 0.0
     assert scores["kept_product_accuracy"] == pytest.approx(0.5)
@@ -43,25 +43,25 @@ def test_with_nothing_reviewed_the_reviewed_accuracy_is_missing():
 
 
 def test_with_everything_reviewed_the_kept_scores_are_missing():
-    scores = rt.scores_at(ROWS, 0.95)
+    scores = ct.scores_at(ROWS, 0.95)
 
     assert scores["review_rate"] == 1.0
     assert scores["kept_issue_accuracy"] is None and scores["kept_issue_macro_f1"] is None
 
 
 def test_sweep_goes_from_the_lowest_threshold_up():
-    table = rt.sweep(ROWS, [0.5, 0.2])
+    table = ct.sweep(ROWS, [0.5, 0.2])
 
     assert [entry["threshold"] for entry in table] == [0.2, 0.5]
-    assert "0.20" in rt.format_table(table)
+    assert "0.20" in ct.format_table(table)
 
 
 def test_chart_is_saved(tmp_path):
     pytest.importorskip("matplotlib")
 
-    rt.plot_chart(rt.sweep(ROWS, rt.THRESHOLDS), tmp_path)
+    ct.plot_chart(ct.sweep(ROWS, ct.THRESHOLDS), tmp_path)
 
-    assert (tmp_path / rt.CHART_FILE).stat().st_size > 0
+    assert (tmp_path / ct.CHART_FILE).stat().st_size > 0
 
 
 class RecordingAxes:
@@ -81,7 +81,7 @@ def test_labels_start_at_0_30():
     ]
     axes = RecordingAxes()
 
-    rt.label_thresholds(axes, table, field="kept_issue_accuracy", above=False)
+    ct.label_thresholds(axes, table, field="kept_issue_accuracy", above=False)
 
     assert axes.labels == [("0.30", False), ("0.40", False)]
 
@@ -93,6 +93,6 @@ def test_product_labels_go_above_the_line():
     ]
     axes = RecordingAxes()
 
-    rt.label_thresholds(axes, table, field="kept_product_accuracy", above=True)
+    ct.label_thresholds(axes, table, field="kept_product_accuracy", above=True)
 
     assert axes.labels == [("0.30", True), ("0.50", True)]

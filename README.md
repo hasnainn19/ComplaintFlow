@@ -42,11 +42,11 @@ All four approaches were run on the same 1,000 held-out complaints, received aft
 
 Accuracy is over every answer, before any review. The fine-tuned classifier is the most accurate on all three measures and costs nothing per complaint, so it replaced the hybrid; the earlier approaches are kept under the git tag `hybrid-pipeline`. Issue accuracy is moderate for every approach: there are 50 issues plus "Other", and many overlap (several products share similar issue names).
 
-### Choosing the review threshold
+### Choosing the confidence threshold
 
-Answers with a confidence below the review threshold go to a person. Raising the threshold sends more complaints to review and leaves the more confident answers to be decided automatically, so their accuracy rises.
+Answers with a confidence below the confidence threshold go to a person. Raising the threshold sends more complaints to review and leaves the more confident answers to be decided automatically, so their accuracy rises.
 
-| Review threshold | Sent to review | Product accuracy of answers decided automatically | Issue accuracy of answers decided automatically | Issue accuracy of answers sent to review |
+| Confidence threshold | Sent to review | Product accuracy of answers decided automatically | Issue accuracy of answers decided automatically | Issue accuracy of answers sent to review |
 | --- | --- | --- | --- | --- |
 | none | 0% | 0.849 | 0.586 | n/a |
 | 0.20 | 1.6% | 0.856 | 0.593 | 0.125 |
@@ -55,9 +55,9 @@ Answers with a confidence below the review threshold go to a person. Raising the
 | 0.50 | 29.0% | 0.910 | 0.700 | 0.307 |
 | 0.60 | 42.9% | 0.932 | 0.743 | 0.378 |
 
-![Accuracy of the answers kept, against the share sent to review](evals/results/review-threshold-2026-11-21T06-54-55Z/accuracy-against-review-rate.png)
+![Accuracy of the answers kept, against the share sent to review](evals/results/confidence-threshold-2026-11-22T07-34-08Z/accuracy-against-review-rate.png)
 
-Accuracy rises at a fairly steady rate as more is reviewed, so the curve does not pick a threshold; review capacity does. The threshold is 0.30: about 1 complaint in 14 goes to review, a queue one person can keep up with, and only about 30% of those answers were right, so reviewers mostly correct real mistakes. A team with more review capacity would do well at 0.50. The full sweep is in [`evals/results/review-threshold-2026-11-21T06-54-55Z/`](evals/results/review-threshold-2026-11-21T06-54-55Z/).
+Accuracy rises at a fairly steady rate as more is reviewed, so the curve does not pick a threshold; review capacity does. The threshold is 0.30: about 1 complaint in 14 goes to review, a queue one person can keep up with, and only about 30% of those answers were right, so reviewers mostly correct real mistakes. A team with more review capacity would do well at 0.50. The full sweep is in [`evals/results/confidence-threshold-2026-11-22T07-34-08Z/`](evals/results/confidence-threshold-2026-11-22T07-34-08Z/).
 
 ## Running it locally
 

@@ -4,7 +4,7 @@ Usage (from the project root, with Docker running):
     uv run python -m workers.classifier_worker
 
 Reads complaints.raw, saves each complaint and the classifier's answer, and
-publishes it to complaints.classified. Answers below REVIEW_CONFIDENCE_THRESHOLD
+publishes it to complaints.classified. Answers below CONFIDENCE_THRESHOLD
 also go to complaints.review for a person to check. Stop it with Ctrl+C; it
 finishes the current complaint first.
 """
@@ -152,7 +152,7 @@ def run(settings: Settings | None = None) -> None:
             attempt = failed_attempts(message) + 1
 
             try:
-                outcome = handle(message, classifier, conn, producer, settings.review_confidence_threshold)
+                outcome = handle(message, classifier, conn, producer, settings.confidence_threshold)
             except Exception as error:
                 log.exception("Failed at offset %s", message.offset())
 

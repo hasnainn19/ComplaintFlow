@@ -1,8 +1,8 @@
-"""Compare review thresholds on a saved classifier run, to choose one from data.
+"""Compare confidence thresholds on a saved classifier run, to choose one from data.
 
 Usage (from the project root):
-    uv run python -m evals.review_threshold
-    uv run python -m evals.review_threshold --result evals/results/classifier-2026-11-21T04-43-50Z.json
+    uv run python -m evals.confidence_threshold
+    uv run python -m evals.confidence_threshold --result evals/results/classifier-2026-11-21T04-43-50Z.json
 
 For each threshold, answers below it count as sent to review. Works out the share
 sent to review, how accurate the kept answers are, and how accurate the ones sent to
@@ -33,7 +33,7 @@ CHART_THRESHOLDS = [round(0.1 * step, 1) for step in range(10)]
 # The point whose label the chart's arrow explains
 ARROW_THRESHOLD = 0.5
 
-CURRENT_THRESHOLD = Settings.model_fields["review_confidence_threshold"].default
+CURRENT_THRESHOLD = Settings.model_fields["confidence_threshold"].default
 
 # Light-mode chart colors: categorical hues in fixed order, then text, grid and surface
 SERIES_COLORS = ["#2a78d6", "#eb6834"]
@@ -171,7 +171,7 @@ def explain_labels(ax, table: list[dict[str, Any]]) -> None:
     for field, text_color in (("kept_product_accuracy", TEXT_SECONDARY), ("kept_issue_accuracy", (0, 0, 0, 0))):
         ax.annotate(
             # Mathtext draws the two words in bold within the plain sentence
-            "At what confidence should we send\nanswers for review? (" + r"$\bf{review\ threshold}$" + ")",
+            "At what confidence should we send\nanswers for review? (" + r"$\bf{confidence\ threshold}$" + ")",
             xy=(point["review_rate"], point[field]),
             xytext=note_at,
             textcoords="data",
@@ -209,7 +209,7 @@ def main() -> None:
     table = sweep(saved["rows"], THRESHOLDS)
 
     created_at = datetime.now(timezone.utc)
-    folder = RESULTS_DIR / f"review-threshold-{created_at.strftime('%Y-%m-%dT%H-%M-%SZ')}"
+    folder = RESULTS_DIR / f"confidence-threshold-{created_at.strftime('%Y-%m-%dT%H-%M-%SZ')}"
     folder.mkdir(parents=True)
 
     result = {

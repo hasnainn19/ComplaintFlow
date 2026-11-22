@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     classifier_model_dir: str = "models/classifier/v1"
     classifier_repo: str = "hasnainn19/complaintflow-classifier"
     classifier_revision: str = "e6728d025915b0e9b5c0c3fe359fe0f816f8b524"
-    review_confidence_threshold: float = 0.30
+    confidence_threshold: float = 0.30
 
     # LLM
     llm_model: str = "gpt-6-luna"
