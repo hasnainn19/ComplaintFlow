@@ -46,6 +46,11 @@ class FakeClient:
         return LLMReply(text=self.texts.pop(0), input_tokens=1000, output_tokens=100)
 
 
+def test_the_prompt_states_the_length_limits_the_answer_is_checked_against():
+    assert "under 300 characters" in SYSTEM_PROMPT
+    assert "under 200 characters" in SYSTEM_PROMPT
+
+
 def test_the_complaint_is_sent_inside_complaint_tags():
     assert user_prompt("My card was charged twice.") == "<complaint>\nMy card was charged twice.\n</complaint>"
 

@@ -12,8 +12,8 @@ Rules:
   high: money lost or about to be lost now, losing a home or vehicle, losing access to an account or funds, or suspected fraud or identity theft
   medium: likely financial harm that is not immediate
   low: service or information problems with no clear financial harm
-- urgency_reason: one short sentence explaining the urgency.
-- summary: at most two sentences, plain English, no personal details."""
+- urgency_reason: one short sentence explaining the urgency, under 200 characters.
+- summary: at most two sentences and under 300 characters, plain English, no personal details."""
 
 USER_TEMPLATE = """\
 <complaint>
