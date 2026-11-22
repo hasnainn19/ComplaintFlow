@@ -4,24 +4,7 @@ An AI complaint-triage pipeline built on real US consumer complaints about finan
 
 ## How it works
 
-```mermaid
-flowchart LR
-    IN["Intake<br/>API and replay"] --> RAW[(complaints.raw)]
-
-    RAW --> CW["Classifier worker<br/>fine-tuned transformer"]
-    RAW --> EW["Enrichment worker<br/>LLM summary and urgency"]
-
-    CW --> OK{"Confident?<br/>at least 0.30"}
-    OK -- yes --> DB[(PostgreSQL)]
-    OK -- no --> RQ["Human review queue"]
-    RQ -- "confirmed or corrected" --> DB
-    EW -- "summary and urgency" --> DB
-
-    DB --> OUT["API and evals<br/>accuracy, cost, latency"]
-
-    CW -. "fails after retries" .-> DLQ[(Dead-letter topic)]
-    EW -. "fails after retries" .-> DLQ
-```
+![How a complaint moves through ComplaintFlow: intake, Kafka, the classifier and enrichment workers, the confidence decision, human review and PostgreSQL](docs/architecture.svg)
 
 1. A complaint arrives through the API, or from the replay script, which sends real held-out complaints at a steady rate. It is saved and sent to the `complaints.raw` topic.
 2. The **classifier worker** runs a fine-tuned [ModernBERT](https://huggingface.co/answerdotai/ModernBERT-base) model, exported to ONNX and run on a CPU. It chooses one of 85 product and issue pairs and saves the answer with its confidence. Answers below the confidence threshold (0.30) are marked for review and sent to `complaints.review`.
