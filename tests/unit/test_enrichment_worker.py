@@ -10,7 +10,7 @@ import pytest
 from pipeline.config import Settings
 from pipeline.enricher import EnrichmentAnswer
 from pipeline.openai_api import OpenAIUnavailable
-from pipeline.schemas import ComplaintMessage, Enrichment, FailedMessage
+from pipeline.schemas import ComplaintMessage, EnrichedEvent, Enrichment, FailedMessage
 from workers import enrichment_worker as worker
 
 SETTINGS = Settings(_env_file=None, llm_daily_cap=500)
@@ -208,3 +208,51 @@ def test_invalid_message_goes_to_the_dead_letter_topic(db):
     topic, value = producer.sent[-1]
     assert topic == "complaints.dlq"
     assert FailedMessage.model_validate_json(value).retry.target_topic == "complaints.raw"
+
+
+def announced(producer: FakeProducer) -> list[EnrichedEvent]:
+    return [
+        EnrichedEvent.model_validate_json(value) for topic, value in producer.sent if topic == "complaints.enriched"
+    ]
+
+
+def test_a_saved_answer_is_announced(db):
+    producer = FakeProducer()
+
+    run_handle(FakeEnricher(), producer)
+
+    [event] = announced(producer)
+    assert (event.complaint_id, event.enrichment.summary) == ("8123456", ENRICHMENT.summary)
+
+
+def test_a_reused_answer_is_announced(db):
+    enricher = FakeEnricher()
+    run_handle(enricher)
+    producer = FakeProducer()
+
+    run_handle(enricher, producer, complaint=make_complaint("8123457"))
+
+    assert [event.complaint_id for event in announced(producer)] == ["8123457"]
+
+
+def test_a_repeated_message_announces_the_saved_answer_again(db):
+    enricher = FakeEnricher()
+    run_handle(enricher)
+    producer = FakeProducer()
+
+    run_handle(enricher, producer)
+
+    [event] = announced(producer)
+    assert event.enrichment == db.enrichments["8123456"]
+
+
+@pytest.mark.parametrize(
+    "enricher",
+    [FakeEnricher(error=OpenAIUnavailable("No LLM API key is set")), FakeEnricher(make_answer(enrichment=None))],
+)
+def test_nothing_is_announced_without_a_summary(db, enricher):
+    producer = FakeProducer()
+
+    run_handle(enricher, producer)
+
+    assert announced(producer) == []

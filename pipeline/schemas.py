@@ -118,6 +118,13 @@ class ClassifiedEvent(Message):
     result: ResultRecord
 
 
+class EnrichedEvent(Message):
+    """Published to complaints.enriched whenever a summary and urgency are saved."""
+
+    complaint_id: str
+    enrichment: EnrichmentRecord
+
+
 class RetryInfo(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

@@ -4,7 +4,8 @@ Usage (from the project root, with Docker running and LLM_API_KEY set):
     uv run python -m workers.enrichment_worker
 
 Reads complaints.raw in its own consumer group, alongside the classifier, and
-saves each answer to the enrichments table. Complaints it cannot enrich (daily
+saves each answer to the enrichments table, then announces it on complaints.enriched.
+Complaints it cannot enrich (daily
 cap reached, LLM unavailable, or no valid answer) are left without a summary.
 Stop it with Ctrl+C; it finishes the current complaint first.
 """
@@ -32,6 +33,7 @@ from pipeline.db import (
 )
 from pipeline.enricher import Enricher
 from pipeline.kafka import (
+    TOPIC_ENRICHED,
     TOPIC_RAW,
     TOPIC_RETRY,
     commit,
@@ -41,11 +43,12 @@ from pipeline.kafka import (
     make_consumer,
     make_producer,
     message_key,
+    send,
 )
 from pipeline.llm_client import OpenAIClient
 from pipeline.logs import log_processed, setup_logging
 from pipeline.openai_api import OpenAIUnavailable
-from pipeline.schemas import ComplaintMessage, EnrichmentRecord
+from pipeline.schemas import ComplaintMessage, EnrichedEvent, EnrichmentRecord
 from pipeline.shutdown import StopRequest
 from workers.common import reconnect, schedule_retry
 
@@ -73,7 +76,7 @@ def handle(
     """Process one message from complaints.raw and return where it went.
 
     Safe to run more than once for the same message: a complaint that already has
-    an enrichment is skipped. Raises on a temporary failure (database, Kafka, or a
+    an enrichment is announced again without calling the LLM. Raises on a temporary failure (database, Kafka, or a
     temporary LLM error) so the message is retried.
     """
 
@@ -84,6 +87,7 @@ def handle(
         return "dlq"
 
     if get_enrichment(conn, complaint.complaint_id) is not None:
+        announce(conn, producer, complaint.complaint_id)
         return "repeat"
 
     # The enrichment refers to the complaint row, and this worker may get the
@@ -98,6 +102,7 @@ def handle(
             update={"complaint_id": complaint.complaint_id, "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0}
         )
         save(conn, reused, complaint)
+        announce(conn, producer, complaint.complaint_id)
         return "reused"
 
     if llm_calls_today(conn) >= settings.llm_daily_cap:
@@ -123,6 +128,7 @@ def handle(
         cost_usd=answer.cost_usd,
     )
     save(conn, record, complaint)
+    announce(conn, producer, complaint.complaint_id)
 
     return "llm"
 
@@ -132,6 +138,14 @@ def save(conn: psycopg.Connection, record: EnrichmentRecord, complaint: Complain
 
     latency = datetime.now(timezone.utc) - complaint.enqueued_at
     insert_enrichment(conn, record.model_copy(update={"latency_ms": int(latency.total_seconds() * 1000)}))
+
+
+def announce(conn: psycopg.Connection, producer: Producer, complaint_id: str) -> None:
+    """Publish the saved enrichment, so a repeated message announces the same one again."""
+
+    saved = get_enrichment(conn, complaint_id)
+    event = EnrichedEvent(complaint_id=complaint_id, enrichment=saved)
+    send(producer, TOPIC_ENRICHED, complaint_id, event)
 
 
 def run(settings: Settings | None = None) -> None:
