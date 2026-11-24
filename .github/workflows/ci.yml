@@ -1,4 +1,4 @@
-# Runs the tests and the classifier eval check on every push to main and on every pull request.
+# Runs the tests, the classifier eval check and the website checks on every push to main and every pull request.
 name: CI
 
 on:
@@ -49,3 +49,33 @@ jobs:
 
       - name: Integration tests
         run: uv run pytest tests/integration
+
+  web:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: web
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # npm ci installs exactly what package-lock.json lists, and fails if it is out of date
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
