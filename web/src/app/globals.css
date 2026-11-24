@@ -3,6 +3,13 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+
+  /* Charts: two series colours checked for colour-blind separation, then gridlines and axes */
+  --chart-1: #2a78d6;
+  --chart-2: #eb6834;
+  --chart-grid: #e1e0d9;
+  --chart-axis: #c3c2b7;
+  --chart-label: #6b6a65;
 }
 
 @theme inline {
@@ -16,6 +23,12 @@
   :root {
     --background: #0a0a0a;
     --foreground: #ededed;
+
+    --chart-1: #3987e5;
+    --chart-2: #d95926;
+    --chart-grid: #2c2c2a;
+    --chart-axis: #383835;
+    --chart-label: #a3a29b;
   }
 }
 
