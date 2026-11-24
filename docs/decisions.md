@@ -6,6 +6,7 @@ Every change to a "starting value" from the spec's Decisions table, and every an
 
 - **The submission limit is counted in memory by the API** (`TRY_IT_LIMIT_PER_HOUR`, 10 per client address in any rolling hour; `POST /complaints` answers 429 with `Retry-After` beyond that). The demo runs one API process on one server, so a shared store such as Redis would add a service for no benefit; the counts reset when the API restarts. Requests turned away do not count. Behind a reverse proxy the API has to trust the proxy's forwarded client address (uvicorn's `--forwarded-allow-ips`), or every visitor would share one limit.
 - **Review sign-in gives a signed token (a JWT) valid for 8 hours.** `POST /auth/demo-login` checks `REVIEW_DEMO_PASSWORD`, which only the API's environment holds; the site keeps the token, not the password. The signing key is generated each time the API starts, so a restart signs reviewers out and there is no key to store or leak. Sign-in allows 5 attempts per client address in 15 minutes, right or wrong, and is refused (503) when no password is set.
+- **A reviewer chooses from the classifier's own product-issue pairs,** read from the model's `metadata.json`; the API container now mounts `models/` read-only like the classifier worker. The choices always match what the classifier can answer with no copy to keep in step, at the cost of review needing the model files on the server, which the classifier needs anyway. A decision keeps the classifier's confidence and model version, so the result still shows how unsure it was.
 
 ## 2026-11-22
 

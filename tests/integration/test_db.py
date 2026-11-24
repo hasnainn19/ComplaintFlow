@@ -200,6 +200,48 @@ def test_review_queue_has_undecided_complaints_oldest_first(conn):
     assert len(db.review_queue(conn, limit=1)) == 1
 
 
+def waiting_for_review(conn, complaint_id: str = "8123456") -> None:
+    db.insert_complaint(conn, make_complaint(complaint_id))
+    unsure = {"status": "needs_review", "review_reason": "low_confidence", "confidence": 0.2}
+    db.insert_result(conn, make_result(complaint_id).model_copy(update=unsure))
+
+
+def saved_reviews(conn) -> list[tuple]:
+    rows = conn.execute("SELECT complaint_id, reviewer, action, product, issue FROM reviews ORDER BY id").fetchall()
+
+    return [tuple(row.values()) for row in rows]
+
+
+def test_confirming_a_review_marks_the_result_decided_by_a_person(conn):
+    waiting_for_review(conn)
+
+    result, action = db.record_review(conn, "8123456", "Credit card", "Fees or interest", reviewer="demo")
+
+    assert action == "confirmed"
+    assert (result.decided_by, result.status, result.confidence) == ("human", "done", pytest.approx(0.2))
+    assert db.get_result(conn, "8123456") == result
+    assert saved_reviews(conn) == [("8123456", "demo", "confirmed", "Credit card", "Fees or interest")]
+
+
+def test_correcting_a_review_replaces_the_answer(conn):
+    waiting_for_review(conn)
+
+    result, action = db.record_review(conn, "8123456", "Mortgage", "Payoff", reviewer="demo")
+
+    assert (action, result.product, result.issue) == ("corrected", "Mortgage", "Payoff")
+    assert saved_reviews(conn) == [("8123456", "demo", "corrected", "Mortgage", "Payoff")]
+
+
+def test_only_complaints_waiting_for_review_can_be_decided(conn):
+    waiting_for_review(conn)
+    db.record_review(conn, "8123456", "Credit card", "Fees or interest", reviewer="demo")
+
+    assert db.record_review(conn, "8123456", "Mortgage", "Payoff", reviewer="demo") is None
+    assert db.record_review(conn, "unknown", "Mortgage", "Payoff", reviewer="demo") is None
+    assert db.get_result(conn, "8123456").product == "Credit card"
+    assert len(saved_reviews(conn)) == 1
+
+
 def test_pipeline_stats_count_each_stage_and_time(conn):
     results = [
         ("a", {"latency_ms": 100}),

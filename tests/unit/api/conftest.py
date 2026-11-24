@@ -9,6 +9,9 @@ from api import dependencies, main
 from api.rate_limit import RateLimiter, get_try_it_limiter
 from api.routes import auth, complaints, health, review, stats
 
+# The product-issue pairs the fake classifier can give
+PAIRS = [("Credit card", "Fees or interest"), ("Credit card", "Closing your account"), ("Mortgage", "Payoff")]
+
 
 class FakeProducer:
     def __init__(self, kafka_up: bool = True):
@@ -40,6 +43,7 @@ class FakeApp:
         self.enrichments = {}
         self.recent = []
         self.queue = []
+        self.reviews = []
         self.stats = {}
 
 
@@ -77,6 +81,23 @@ def make_app(monkeypatch):
         monkeypatch.setattr(complaints, "recent_complaints", lambda conn, limit: app.recent[:limit])
         monkeypatch.setattr(stats, "pipeline_stats", lambda conn: app.stats)
         monkeypatch.setattr(review, "review_queue", lambda conn, limit: app.queue[:limit])
+        monkeypatch.setattr(review, "get_result", lambda conn, cid: app.results.get(cid))
+        monkeypatch.setattr(review, "allowed_pairs", lambda: PAIRS)
+
+        def record_review(conn, complaint_id, product, issue, reviewer):
+            result = app.results.get(complaint_id)
+            if result is None or result.status != "needs_review":
+                return None
+
+            action = "confirmed" if (result.product, result.issue) == (product, issue) else "corrected"
+            decision = {"product": product, "issue": issue, "decided_by": "human", "status": "done"}
+            decided = result.model_copy(update=decision)
+            app.results[complaint_id] = decided
+            app.reviews.append((complaint_id, reviewer, action))
+
+            return decided, action
+
+        monkeypatch.setattr(review, "record_review", record_review)
 
         return app
 

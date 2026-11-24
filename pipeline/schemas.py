@@ -17,6 +17,7 @@ Urgency = Literal["low", "medium", "high"]
 DecidedBy = Literal["model", "human"]
 ResultStatus = Literal["done", "needs_review"]
 ReviewReason = Literal["low_confidence"]
+ReviewAction = Literal["confirmed", "corrected"]
 
 
 def blank_to_none(value: Any) -> Any:

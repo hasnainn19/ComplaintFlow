@@ -81,6 +81,9 @@ services:
     <<: *app
     ports:
       - "8000:8000"
+    volumes:
+      # Read for the product-issue pairs a reviewer can choose from
+      - ./models:/app/models:ro
 
   classifier-worker:
     <<: *app

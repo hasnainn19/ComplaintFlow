@@ -10,7 +10,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 from pipeline.config import Settings, get_settings
-from pipeline.schemas import ComplaintMessage, EnrichmentRecord, ResultRecord
+from pipeline.schemas import ComplaintMessage, EnrichmentRecord, ResultRecord, ReviewAction
 
 # created_at and updated_at are filled in by the database
 RESULT_COLUMNS = [
@@ -51,6 +51,19 @@ RECENT_COMPLAINTS = """
     LEFT JOIN enrichments e USING (complaint_id)
     ORDER BY c.received_at DESC, c.complaint_id DESC
     LIMIT %s
+"""
+
+# A person's decision replaces the classifier's answer; its confidence and model are kept
+DECIDE_RESULT = """
+    UPDATE results
+    SET product = %(product)s, issue = %(issue)s, decided_by = 'human', status = 'done', updated_at = now()
+    WHERE complaint_id = %(complaint_id)s
+    RETURNING *
+"""
+
+INSERT_REVIEW = """
+    INSERT INTO reviews (complaint_id, reviewer, action, product, issue)
+    VALUES (%(complaint_id)s, %(reviewer)s, %(action)s, %(product)s, %(issue)s)
 """
 
 # Complaints waiting for a person to check, oldest first so none waits forever
@@ -146,6 +159,35 @@ def get_result(conn: psycopg.Connection, complaint_id: str) -> ResultRecord | No
     row = conn.execute("SELECT * FROM results WHERE complaint_id = %s", (complaint_id,)).fetchone()
 
     return ResultRecord.model_validate(row) if row else None
+
+
+def record_review(
+    conn: psycopg.Connection, complaint_id: str, product: str, issue: str, reviewer: str
+) -> tuple[ResultRecord, ReviewAction] | None:
+    """Save a person's decision on a complaint waiting for review.
+
+    Returns the updated result and whether the person confirmed or corrected the
+    classifier, or None if the complaint is not waiting for review.
+    """
+
+    params = {"complaint_id": complaint_id, "product": product, "issue": issue, "reviewer": reviewer}
+
+    with conn.transaction():
+        # Locks the row, so two reviewers deciding at once cannot both succeed
+        current = conn.execute(
+            "SELECT product, issue FROM results WHERE complaint_id = %s AND status = 'needs_review' FOR UPDATE",
+            (complaint_id,),
+        ).fetchone()
+        if current is None:
+            return None
+
+        unchanged = (current["product"], current["issue"]) == (product, issue)
+        action: ReviewAction = "confirmed" if unchanged else "corrected"
+
+        updated = conn.execute(DECIDE_RESULT, params).fetchone()
+        conn.execute(INSERT_REVIEW, params | {"action": action})
+
+    return ResultRecord.model_validate(updated), action
 
 
 def narrative_hash(narrative: str) -> str:
