@@ -70,15 +70,17 @@ def get_try_it_limiter() -> RateLimiter:
     return try_it_limiter
 
 
-def limit_try_it(request: Request, limiter: RateLimiter = Depends(get_try_it_limiter)) -> None:
-    """Reject the request with 429 once this client has used up its hourly submissions."""
+def enforce(limiter: RateLimiter, request: Request, detail: str) -> None:
+    """Count this request against the client's limit, and reject it with 429 if it is over."""
 
     client = request.client.host if request.client else "unknown"
 
     wait = limiter.check(client)
     if wait is not None:
-        raise HTTPException(
-            status_code=429,
-            detail="Too many complaints submitted, please try again later",
-            headers={"Retry-After": str(math.ceil(wait))},
-        )
+        raise HTTPException(status_code=429, detail=detail, headers={"Retry-After": str(math.ceil(wait))})
+
+
+def limit_try_it(request: Request, limiter: RateLimiter = Depends(get_try_it_limiter)) -> None:
+    """Reject the request with 429 once this client has used up its hourly submissions."""
+
+    enforce(limiter, request, "Too many complaints submitted, please try again later")

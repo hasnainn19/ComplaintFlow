@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from api import dependencies, main
 from api.rate_limit import RateLimiter, get_try_it_limiter
-from api.routes import complaints, health, stats
+from api.routes import auth, complaints, health, stats
 
 
 class FakeProducer:
@@ -60,6 +60,8 @@ def make_app(monkeypatch):
         main.app.dependency_overrides[dependencies.get_producer] = lambda: producer
         main.app.dependency_overrides[dependencies.get_conn] = lambda: None
         main.app.dependency_overrides[get_try_it_limiter] = lambda: limiter
+        login_limiter = RateLimiter(auth.LOGIN_ATTEMPTS, auth.LOGIN_WINDOW_SECONDS)
+        main.app.dependency_overrides[auth.get_login_limiter] = lambda: login_limiter
 
         app = FakeApp(TestClient(main.app), producer, saved)
 
