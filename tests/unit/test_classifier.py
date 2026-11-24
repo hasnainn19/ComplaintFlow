@@ -7,7 +7,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from pipeline.classifier import Classifier, pair_label, split_pair
+from pipeline.classifier import Classifier
+from pipeline.labels import pair_label
 
 LABELS = [pair_label("Credit card", "Fees or interest"), pair_label("Mortgage", "Payoff")]
 
@@ -28,12 +29,6 @@ class StubSession:
         self.inputs = inputs
 
         return [self.logits]
-
-
-def test_a_pair_label_splits_back_into_its_product_and_issue():
-    label = pair_label("Credit card", "Fees or interest")
-
-    assert split_pair(label) == ("Credit card", "Fees or interest")
 
 
 def test_the_highest_scoring_pair_is_predicted_with_its_probability():

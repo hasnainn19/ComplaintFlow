@@ -14,20 +14,9 @@ import numpy as np
 import onnxruntime
 from tokenizers import Tokenizer
 
-# Joins a product and an issue into one label; neither contains it
-PAIR_SEPARATOR = " | "
+from pipeline.labels import split_pair
 
 DEFAULT_MODEL_FILE = "model.onnx"
-
-
-def pair_label(product: str, issue: str) -> str:
-    return f"{product}{PAIR_SEPARATOR}{issue}"
-
-
-def split_pair(label: str) -> tuple[str, str]:
-    product, issue = label.split(PAIR_SEPARATOR, 1)
-
-    return product, issue
 
 
 @dataclass

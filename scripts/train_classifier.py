@@ -29,7 +29,7 @@ from sklearn.metrics import accuracy_score, f1_score
 from torch.optim.lr_scheduler import LambdaLR
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
-from pipeline.classifier import pair_label, split_pair
+from pipeline.labels import pair_label, split_pair
 
 PROCESSED_DIR = Path("data/processed")
 MODEL_DIR = Path("models/classifier/v1")
