@@ -277,8 +277,24 @@ def test_pipeline_stats_count_each_stage_and_time(conn):
     assert stats["llm_calls_today"] == 1
     assert stats["llm_cost_today_usd"] == pytest.approx(0.00006)
     assert stats["median_classification_ms"] == 200
-    # The reused answer took no LLM time, so only the LLM call counts towards the median
-    assert stats["median_enrichment_ms"] == 2000
+    # A reused answer counts too: it is how long the complaint waited for a summary
+    assert stats["median_enrichment_ms"] == pytest.approx(1002.5)
+
+
+def test_pipeline_stats_time_only_the_last_24_hours(conn):
+    for complaint_id, latency, hours_ago in [("old", 60_000, 25), ("new", 300, 1)]:
+        db.insert_complaint(conn, make_complaint(complaint_id))
+        db.insert_result(conn, make_result(complaint_id).model_copy(update={"latency_ms": latency}))
+        db.insert_enrichment(conn, make_enrichment(complaint_id).model_copy(update={"latency_ms": latency}))
+
+        at = datetime.now(timezone.utc) - timedelta(hours=hours_ago)
+        conn.execute("UPDATE results SET created_at = %s WHERE complaint_id = %s", (at, complaint_id))
+        conn.execute("UPDATE enrichments SET created_at = %s WHERE complaint_id = %s", (at, complaint_id))
+
+    stats = db.pipeline_stats(conn)
+
+    assert (stats["classified"], stats["enriched"]) == (2, 2)
+    assert (stats["median_classification_ms"], stats["median_enrichment_ms"]) == (300, 300)
 
 
 def test_pipeline_stats_with_nothing_saved(conn):

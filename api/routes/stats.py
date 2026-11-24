@@ -30,7 +30,7 @@ class StatsOut(BaseModel):
     llm_cost_today_usd: float
     llm_cost_total_usd: float
 
-    # None until something has been processed
+    # Over the last 24 hours; None if nothing was processed in that time
     median_classification_ms: float | None
     median_enrichment_ms: float | None
 

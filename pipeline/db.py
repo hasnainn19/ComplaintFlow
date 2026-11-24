@@ -77,7 +77,8 @@ REVIEW_QUEUE = """
     LIMIT %s
 """
 
-# Today means since midnight UTC, the same day the daily LLM cap counts
+# Today means since midnight UTC, the same day the daily LLM cap counts. The medians cover
+# the last 24 hours, so a backlog worked through long ago does not hide the current speed.
 PIPELINE_STATS = """
     SELECT
         (SELECT count(*) FROM complaints) AS complaints,
@@ -92,10 +93,10 @@ PIPELINE_STATS = """
          WHERE created_at >= date_trunc('day', now(), 'UTC')) AS llm_cost_today_usd,
         (SELECT coalesce(sum(cost_usd), 0)::float8 FROM enrichments) AS llm_cost_total_usd,
 
-        (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY latency_ms) FROM results)
-            AS median_classification_ms,
+        (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY latency_ms) FROM results
+         WHERE created_at >= now() - interval '24 hours') AS median_classification_ms,
         (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY latency_ms) FROM enrichments
-         WHERE input_tokens > 0) AS median_enrichment_ms
+         WHERE created_at >= now() - interval '24 hours') AS median_enrichment_ms
 """
 
 
@@ -297,8 +298,9 @@ def review_queue(conn: psycopg.Connection, limit: int) -> list[ComplaintView]:
 def pipeline_stats(conn: psycopg.Connection) -> dict[str, Any]:
     """Counts of complaints at each stage, today's LLM use and cost, and median processing times.
 
-    The medians are None until something has been processed. The enrichment median covers
-    LLM calls only, since a reused answer takes no LLM time.
+    The medians cover the last 24 hours, each from when the complaint was queued, and are
+    None if nothing was processed in that time. The summary median includes reused answers,
+    since the demo feed mostly repeats text it has already summarised.
     """
 
     return conn.execute(PIPELINE_STATS).fetchone()
