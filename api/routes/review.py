@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict
 
 from api.auth import require_reviewer
 from api.dependencies import get_conn, get_producer
-from api.routes.complaints import EnrichmentOut, ResultOut, to_enrichment_out, to_result_out
+from api.models import EnrichmentOut, ResultOut, to_enrichment_out, to_result_out
 from pipeline.config import get_settings
 from pipeline.db import ComplaintView, get_result, record_review, review_queue
 from pipeline.kafka import TOPIC_CLASSIFIED, KafkaDeliveryError, send

@@ -20,6 +20,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from api.dependencies import get_conn, get_producer
+from api.models import (
+    NARRATIVE_PREVIEW_CHARS,
+    EnrichmentOut,
+    ResultOut,
+    to_enrichment_out,
+    to_result_out,
+)
 from api.rate_limit import limit_try_it
 from pipeline.db import (
     ComplaintView,
@@ -30,23 +37,11 @@ from pipeline.db import (
     recent_complaints,
 )
 from pipeline.kafka import TOPIC_RAW, KafkaDeliveryError, send
-from pipeline.schemas import (
-    ComplaintMessage,
-    DecidedBy,
-    EnrichmentRecord,
-    OptionalText,
-    ResultRecord,
-    ResultStatus,
-    ReviewReason,
-    Urgency,
-)
+from pipeline.schemas import ComplaintMessage, EnrichmentRecord, OptionalText, ResultRecord, ResultStatus
 
 log = logging.getLogger("api")
 
 router = APIRouter()
-
-# Enough of a complaint to recognise it on a card; the full text comes from GET /complaints/{id}
-NARRATIVE_PREVIEW_CHARS = 280
 
 # Real CFPB complaints with their true labels, written by scripts/make_samples.py
 SAMPLES_FILE = Path(__file__).parents[1] / "samples.json"
@@ -66,25 +61,6 @@ class ComplaintIn(BaseModel):
 class ComplaintAccepted(BaseModel):
     complaint_id: str
     status: Literal["queued"] = "queued"
-
-
-class ResultOut(BaseModel):
-    """The classification as shown to callers."""
-
-    product: str
-    issue: str
-    confidence: float
-    decided_by: DecidedBy
-    review_reason: ReviewReason | None = None
-    decided_at: datetime | None = None
-
-
-class EnrichmentOut(BaseModel):
-    """The LLM's summary and urgency as shown to callers; costs and token counts stay internal."""
-
-    urgency: Urgency
-    urgency_reason: str
-    summary: str
 
 
 class TimelineOut(BaseModel):
@@ -119,25 +95,6 @@ class RecentComplaintOut(BaseModel):
     status: Literal["queued"] | ResultStatus
     result: ResultOut | None = None
     enrichment: EnrichmentOut | None = None
-
-
-def to_result_out(result: ResultRecord) -> ResultOut:
-    return ResultOut(
-        product=result.product,
-        issue=result.issue,
-        confidence=result.confidence,
-        decided_by=result.decided_by,
-        review_reason=result.review_reason,
-        decided_at=result.updated_at or result.created_at,
-    )
-
-
-def to_enrichment_out(enrichment: EnrichmentRecord) -> EnrichmentOut:
-    return EnrichmentOut(
-        urgency=enrichment.urgency,
-        urgency_reason=enrichment.urgency_reason,
-        summary=enrichment.summary,
-    )
 
 
 def to_timeline_out(

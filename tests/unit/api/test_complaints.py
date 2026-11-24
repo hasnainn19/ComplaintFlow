@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 import psycopg
 import pytest
 
-from api import dependencies, main
+from api import dependencies, main, models
 from api.routes import complaints
 from pipeline.db import ComplaintView
 from pipeline.schemas import ComplaintMessage, ResultRecord
@@ -198,7 +198,7 @@ def test_long_narratives_are_cut_to_a_preview(make_app):
 
     [item] = app.client.get("/complaints/recent").json()
 
-    assert len(item["narrative_preview"]) == complaints.NARRATIVE_PREVIEW_CHARS
+    assert len(item["narrative_preview"]) == models.NARRATIVE_PREVIEW_CHARS
 
 
 def test_recent_is_not_mistaken_for_a_complaint_id(make_app):
