@@ -51,6 +51,12 @@ class Settings(BaseSettings):
 
         return [int(part) for part in self.retry_delays_seconds.split(",") if part.strip()]
 
+    @property
+    def cors_origins(self) -> list[str]:
+        """CORS_ALLOWED_ORIGINS as a list, e.g. "http://localhost:3000, https://example.com"."""
+
+        return [origin.strip() for origin in self.cors_allowed_origins.split(",") if origin.strip()]
+
 
 @lru_cache
 def get_settings() -> Settings:

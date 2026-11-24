@@ -45,6 +45,12 @@ def test_retry_delays_are_parsed_from_a_comma_separated_list(clean_env):
     assert Settings(_env_file=None).retry_delays == [1, 2, 3]
 
 
+def test_cors_origins_are_parsed_from_a_comma_separated_list(clean_env):
+    clean_env.setenv("CORS_ALLOWED_ORIGINS", "http://localhost:3000, https://complaintflow.example,")
+
+    assert Settings(_env_file=None).cors_origins == ["http://localhost:3000", "https://complaintflow.example"]
+
+
 def test_secrets_are_hidden_when_printed(clean_env):
     clean_env.setenv("LLM_API_KEY", "sk-real-key")
 

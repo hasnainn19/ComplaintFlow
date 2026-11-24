@@ -18,6 +18,7 @@ from uuid import uuid4
 import psycopg
 from confluent_kafka import Producer
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -61,6 +62,17 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="ComplaintFlow API", lifespan=lifespan)
+
+# Browsers only let the demo site call the API if the API names the site's address here.
+# Requests carry a bearer token, not cookies, so credentials stay off.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=get_settings().cors_origins,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "Content-Type"],
+    # Lets the site read how long to wait after a rate-limited request
+    expose_headers=["Retry-After"],
+)
 
 
 def get_producer(request: Request) -> Producer:
