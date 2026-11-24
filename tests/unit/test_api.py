@@ -356,3 +356,44 @@ def test_stats_include_the_daily_llm_cap(make_app, monkeypatch):
     assert (body["classified"], body["needs_review"], body["reviewed"]) == (998, 74, 3)
     assert (body["llm_calls_today"], body["llm_daily_cap"]) == (500, 500)
     assert body["median_enrichment_ms"] is None
+
+
+def test_timeline_of_a_new_complaint_has_only_its_arrival(make_app):
+    app = make_app()
+    app.complaints["8123456"] = stored_complaint()
+
+    timeline = app.client.get("/complaints/8123456").json()["timeline"]
+
+    assert timeline["received_at"].startswith("2026-11-16T02:00:00")
+    assert (timeline["classified_at"], timeline["summarised_at"], timeline["reviewed_at"]) == (None, None, None)
+
+
+def test_timeline_shows_when_each_step_happened(make_app):
+    app = make_app()
+    app.complaints["8123456"] = stored_complaint()
+    app.results["8123456"] = make_result().model_copy(
+        update={
+            "decided_by": "human",
+            "created_at": datetime(2026, 11, 16, 2, 0, 0, 220000, tzinfo=timezone.utc),
+            "updated_at": datetime(2026, 11, 16, 5, 12, tzinfo=timezone.utc),
+        }
+    )
+    app.enrichments["8123456"] = make_enrichment().model_copy(
+        update={"created_at": datetime(2026, 11, 16, 2, 0, 2, tzinfo=timezone.utc)}
+    )
+
+    timeline = app.client.get("/complaints/8123456").json()["timeline"]
+
+    assert timeline["classified_at"].startswith("2026-11-16T02:00:00.22")
+    assert timeline["summarised_at"].startswith("2026-11-16T02:00:02")
+    assert timeline["reviewed_at"].startswith("2026-11-16T05:12")
+
+
+def test_a_result_decided_by_the_model_has_no_review_time(make_app):
+    app = make_app()
+    app.complaints["8123456"] = stored_complaint()
+    app.results["8123456"] = make_result().model_copy(
+        update={"updated_at": datetime(2026, 11, 16, 2, 0, 1, tzinfo=timezone.utc)}
+    )
+
+    assert app.client.get("/complaints/8123456").json()["timeline"]["reviewed_at"] is None

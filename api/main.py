@@ -120,6 +120,15 @@ class EnrichmentOut(BaseModel):
     summary: str
 
 
+class TimelineOut(BaseModel):
+    """When each step happened; a step that has not happened yet is None."""
+
+    received_at: datetime
+    classified_at: datetime | None = None
+    summarised_at: datetime | None = None
+    reviewed_at: datetime | None = None
+
+
 class ComplaintOut(BaseModel):
     complaint_id: str
     narrative: str
@@ -132,6 +141,7 @@ class ComplaintOut(BaseModel):
     result: ResultOut | None = None
     # None until the enrichment worker has saved one, or if it never will (daily cap, LLM unavailable)
     enrichment: EnrichmentOut | None = None
+    timeline: TimelineOut
 
 
 class RecentComplaintOut(BaseModel):
@@ -179,6 +189,20 @@ def to_enrichment_out(enrichment: EnrichmentRecord) -> EnrichmentOut:
         urgency=enrichment.urgency,
         urgency_reason=enrichment.urgency_reason,
         summary=enrichment.summary,
+    )
+
+
+def to_timeline_out(
+    received_at: datetime, result: ResultRecord | None, enrichment: EnrichmentRecord | None
+) -> TimelineOut:
+    # A person's decision updates the result row, so its last update is when it was reviewed
+    reviewed = result is not None and result.decided_by == "human"
+
+    return TimelineOut(
+        received_at=received_at,
+        classified_at=result.created_at if result else None,
+        summarised_at=enrichment.created_at if enrichment else None,
+        reviewed_at=result.updated_at if reviewed else None,
     )
 
 
@@ -292,7 +316,10 @@ def get_stats(conn: psycopg.Connection = Depends(get_conn)) -> StatsOut:
 def get_complaint_status(
     complaint_id: str, conn: psycopg.Connection = Depends(get_conn)
 ) -> ComplaintOut:
-    """A complaint, its classification and its summary. Status is "queued" until a result is saved."""
+    """A complaint, its classification, its summary and when each step happened.
+
+    Status is "queued" until a result is saved.
+    """
 
     complaint = get_complaint(conn, complaint_id)
     if complaint is None:
@@ -313,4 +340,5 @@ def get_complaint_status(
         status=result.status if result else "queued",
         result=to_result_out(result) if result else None,
         enrichment=to_enrichment_out(enrichment) if enrichment else None,
+        timeline=to_timeline_out(complaint["received_at"], result, enrichment),
     )
