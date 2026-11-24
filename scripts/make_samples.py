@@ -5,7 +5,7 @@ Usage (from the project root):
 
 Draws complaints from data/processed/test.parquet that are not in the evaluation
 sample, keeping ones short enough to read on a card, and writes them with their
-true CFPB product and issue to api/samples.json, which the API reads.
+true CFPB product and issue to data/samples.json, which the API and the demo feed read.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ import pandas as pd
 
 TEST_FILE = Path("data/processed/test.parquet")
 EVAL_SAMPLE_FILE = Path("data/processed/eval_sample_1000.parquet")
-OUTPUT = Path("api/samples.json")
+OUTPUT = Path("data/samples.json")
 
 SAMPLE_COUNT = 200
 MIN_CHARS = 300

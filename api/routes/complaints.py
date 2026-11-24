@@ -5,13 +5,9 @@ POST /complaints, POST /complaints/samples, GET /complaints/recent and GET /comp
 
 from __future__ import annotations
 
-import json
 import logging
-import random
 from datetime import date, datetime, timezone
-from functools import lru_cache
-from pathlib import Path
-from typing import Any, Literal
+from typing import Literal
 from uuid import uuid4
 
 import psycopg
@@ -37,15 +33,12 @@ from pipeline.db import (
     recent_complaints,
 )
 from pipeline.kafka import TOPIC_RAW, KafkaDeliveryError, send
+from pipeline.samples import sample_complaint
 from pipeline.schemas import ComplaintMessage, EnrichmentRecord, OptionalText, ResultRecord, ResultStatus
 
 log = logging.getLogger("api")
 
 router = APIRouter()
-
-# Real CFPB complaints with their true labels, written by scripts/make_samples.py
-SAMPLES_FILE = Path(__file__).parents[1] / "samples.json"
-
 
 class ComplaintIn(BaseModel):
     """What a caller sends to submit a complaint. Only the narrative is required."""
@@ -147,11 +140,6 @@ def queue_complaint(
     return ComplaintAccepted(complaint_id=complaint.complaint_id)
 
 
-@lru_cache
-def load_samples() -> list[dict[str, Any]]:
-    return json.loads(SAMPLES_FILE.read_text(encoding="utf-8"))
-
-
 SUBMIT_RESPONSES = {
     429: {"description": "This client has submitted too many complaints; wait for Retry-After seconds"},
     503: {"description": "The database or Kafka is unavailable; retry later"},
@@ -206,17 +194,7 @@ def submit_sample(
     and issue are saved so the result can be checked, but are not returned.
     """
 
-    sample = random.choice(load_samples())
-
-    complaint = ComplaintMessage(
-        complaint_id=f"sample-{uuid4().hex}",
-        narrative=sample["narrative"],
-        date_received=datetime.now(timezone.utc).date(),
-        company=sample["company"],
-        state=sample["state"],
-        source="sample",
-        enqueued_at=datetime.now(timezone.utc),
-    )
+    complaint, sample = sample_complaint("sample")
 
     return queue_complaint(conn, producer, complaint, sample["product"], sample["issue"])
 

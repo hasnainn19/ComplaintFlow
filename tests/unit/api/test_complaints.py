@@ -9,6 +9,7 @@ import pytest
 
 from api import dependencies, main, models
 from api.routes import complaints
+from pipeline import samples
 from pipeline.db import ComplaintView
 from pipeline.schemas import ComplaintMessage, ResultRecord
 
@@ -268,7 +269,7 @@ SAMPLE = {
 
 def test_a_sample_is_queued_with_its_true_labels(make_app, monkeypatch):
     app = make_app()
-    monkeypatch.setattr(complaints, "load_samples", lambda: [SAMPLE])
+    monkeypatch.setattr(samples, "load_samples", lambda: [SAMPLE])
 
     response = app.client.post("/complaints/samples")
 
@@ -286,7 +287,7 @@ def test_a_sample_is_queued_with_its_true_labels(make_app, monkeypatch):
 
 def test_samples_share_the_hourly_limit_with_submissions(make_app, monkeypatch):
     app = make_app(try_it_limit=1)
-    monkeypatch.setattr(complaints, "load_samples", lambda: [SAMPLE])
+    monkeypatch.setattr(samples, "load_samples", lambda: [SAMPLE])
 
     app.client.post("/complaints", json={"narrative": NARRATIVE})
 
@@ -294,9 +295,9 @@ def test_samples_share_the_hourly_limit_with_submissions(make_app, monkeypatch):
 
 
 def test_every_sample_is_a_valid_complaint_with_its_labels():
-    samples = complaints.load_samples()
+    every_sample = samples.load_samples()
 
-    assert len(samples) == 200
-    for sample in samples:
+    assert len(every_sample) == 200
+    for sample in every_sample:
         complaints.ComplaintIn(narrative=sample["narrative"], company=sample["company"], state=sample["state"])
         assert sample["product"] and sample["issue"]
