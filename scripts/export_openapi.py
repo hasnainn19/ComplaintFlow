@@ -3,8 +3,8 @@
 Usage (from the project root):
     uv run python -m scripts.export_openapi
 
-Then, in web/, run `npm run api:types` to regenerate the types. CI fails if either
-file is out of date with the API.
+`npm run api:update` in web/ runs this, then regenerates the types from the file.
+CI fails if either file is out of date with the API.
 """
 
 from __future__ import annotations
