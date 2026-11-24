@@ -8,9 +8,9 @@ CREATE TABLE complaints (
     company        TEXT,
     state          TEXT,
     tags           TEXT[] NOT NULL DEFAULT '{}',
-    source         TEXT NOT NULL CHECK (source IN ('replay', 'api')),
+    source         TEXT NOT NULL CHECK (source IN ('replay', 'api', 'sample')),
 
-    -- CFPB labels, kept for replayed complaints so results can be checked; NULL for API submissions
+    -- CFPB labels, kept for replayed and sample complaints so results can be checked; NULL for API submissions
     true_product   TEXT,
     true_issue     TEXT,
 
