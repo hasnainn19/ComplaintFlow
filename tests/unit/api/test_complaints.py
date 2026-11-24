@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 
 import psycopg
 import pytest
@@ -10,9 +10,9 @@ import pytest
 from api import dependencies, main
 from api.routes import complaints
 from pipeline.db import ComplaintView
-from pipeline.schemas import ComplaintMessage, EnrichmentRecord, ResultRecord
+from pipeline.schemas import ComplaintMessage, ResultRecord
 
-NARRATIVE = "I was charged a late fee even though I paid on time."
+from factories import NARRATIVE, make_enrichment, make_result, stored_complaint
 
 
 def test_submit_saves_and_queues_the_complaint(make_app):
@@ -91,37 +91,6 @@ def test_submit_returns_503_when_the_database_is_down(make_app, monkeypatch):
 
     assert response.status_code == 503
     assert response.json() == {"detail": "Database unavailable"}
-
-
-def stored_complaint(complaint_id: str = "8123456") -> dict:
-    """A complaints-table row as the database returns it, including the evaluation labels."""
-
-    return {
-        "complaint_id": complaint_id,
-        "narrative": NARRATIVE,
-        "date_received": date(2026, 7, 1),
-        "company": "EXAMPLE BANK",
-        "state": "DE",
-        "tags": [],
-        "source": "replay",
-        "true_product": "Credit card",
-        "true_issue": "Fees or interest",
-        "received_at": datetime(2026, 11, 16, 2, 0, tzinfo=timezone.utc),
-    }
-
-
-def make_enrichment(complaint_id: str = "8123456") -> EnrichmentRecord:
-    return EnrichmentRecord(
-        complaint_id=complaint_id,
-        narrative_hash="abc",
-        urgency="medium",
-        urgency_reason="A fee was charged, but no money is at immediate risk.",
-        summary="The customer was charged a late fee despite paying on time.",
-        llm_model="gpt-6-luna",
-        input_tokens=400,
-        output_tokens=60,
-        cost_usd=0.00007,
-    )
 
 
 def test_get_unknown_complaint_returns_404(make_app):
@@ -203,19 +172,6 @@ def test_get_complaint_never_returns_internal_fields(make_app):
     assert "true_product" not in body and "true_issue" not in body
     assert "model_version" not in body["result"]
     assert "cost_usd" not in body["enrichment"] and "input_tokens" not in body["enrichment"]
-
-
-def make_result(status: str = "done") -> ResultRecord:
-    return ResultRecord(
-        complaint_id="8123456",
-        product="Credit card",
-        issue="Fees or interest",
-        confidence=0.21 if status == "needs_review" else 0.88,
-        model_version="classifier-v1",
-        decided_by="model",
-        status=status,
-        review_reason="low_confidence" if status == "needs_review" else None,
-    )
 
 
 def test_recent_complaints_show_each_in_its_current_state(make_app):

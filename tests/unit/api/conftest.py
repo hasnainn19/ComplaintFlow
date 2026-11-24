@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from api import dependencies, main
 from api.rate_limit import RateLimiter, get_try_it_limiter
-from api.routes import auth, complaints, health, stats
+from api.routes import auth, complaints, health, review, stats
 
 
 class FakeProducer:
@@ -39,6 +39,7 @@ class FakeApp:
         self.results = {}
         self.enrichments = {}
         self.recent = []
+        self.queue = []
         self.stats = {}
 
 
@@ -75,6 +76,7 @@ def make_app(monkeypatch):
         monkeypatch.setattr(complaints, "get_enrichment", lambda conn, cid: app.enrichments.get(cid))
         monkeypatch.setattr(complaints, "recent_complaints", lambda conn, limit: app.recent[:limit])
         monkeypatch.setattr(stats, "pipeline_stats", lambda conn: app.stats)
+        monkeypatch.setattr(review, "review_queue", lambda conn, limit: app.queue[:limit])
 
         return app
 

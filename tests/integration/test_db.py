@@ -182,6 +182,24 @@ def test_recent_complaints_come_newest_first_with_what_has_been_saved(conn):
     assert len(db.recent_complaints(conn, limit=2)) == 2
 
 
+def test_review_queue_has_undecided_complaints_oldest_first(conn):
+    unsure = {"status": "needs_review", "review_reason": "low_confidence", "confidence": 0.2}
+    for hour, (complaint_id, changes) in enumerate([("a", unsure), ("b", unsure), ("c", {})]):
+        db.insert_complaint(conn, make_complaint(complaint_id))
+        db.insert_result(conn, make_result(complaint_id).model_copy(update=changes))
+        classified_at = datetime(2026, 11, 20, 5 - hour, tzinfo=timezone.utc)
+        conn.execute("UPDATE results SET created_at = %s WHERE complaint_id = %s", (classified_at, complaint_id))
+
+    db.insert_enrichment(conn, make_enrichment("a"))
+
+    oldest, newer = db.review_queue(conn, limit=10)
+
+    assert [view.complaint["complaint_id"] for view in (oldest, newer)] == ["b", "a"]
+    assert (oldest.result.status, oldest.enrichment) == ("needs_review", None)
+    assert newer.enrichment.summary[:12] == "The customer"
+    assert len(db.review_queue(conn, limit=1)) == 1
+
+
 def test_pipeline_stats_count_each_stage_and_time(conn):
     results = [
         ("a", {"latency_ms": 100}),

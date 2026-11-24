@@ -53,6 +53,17 @@ RECENT_COMPLAINTS = """
     LIMIT %s
 """
 
+# Complaints waiting for a person to check, oldest first so none waits forever
+REVIEW_QUEUE = """
+    SELECT c.*, to_jsonb(r) AS result, to_jsonb(e) AS enrichment
+    FROM complaints c
+    JOIN results r USING (complaint_id)
+    LEFT JOIN enrichments e USING (complaint_id)
+    WHERE r.status = 'needs_review'
+    ORDER BY r.created_at, c.complaint_id
+    LIMIT %s
+"""
+
 # Today means since midnight UTC, the same day the daily LLM cap counts
 PIPELINE_STATS = """
     SELECT
@@ -188,11 +199,11 @@ def llm_calls_today(conn: psycopg.Connection) -> int:
     return row["calls"]
 
 
-def recent_complaints(conn: psycopg.Connection, limit: int) -> list[ComplaintView]:
-    """The newest complaints first, each with whatever has been saved for it so far."""
+def to_views(rows: list[dict[str, Any]]) -> list[ComplaintView]:
+    """Split rows of RECENT_COMPLAINTS or REVIEW_QUEUE into each complaint and what was saved for it."""
 
     views = []
-    for row in conn.execute(RECENT_COMPLAINTS, (limit,)).fetchall():
+    for row in rows:
         result = row.pop("result")
         enrichment = row.pop("enrichment")
 
@@ -205,6 +216,18 @@ def recent_complaints(conn: psycopg.Connection, limit: int) -> list[ComplaintVie
         )
 
     return views
+
+
+def recent_complaints(conn: psycopg.Connection, limit: int) -> list[ComplaintView]:
+    """The newest complaints first, each with whatever has been saved for it so far."""
+
+    return to_views(conn.execute(RECENT_COMPLAINTS, (limit,)).fetchall())
+
+
+def review_queue(conn: psycopg.Connection, limit: int) -> list[ComplaintView]:
+    """Complaints sent to review and not yet decided, oldest first."""
+
+    return to_views(conn.execute(REVIEW_QUEUE, (limit,)).fetchall())
 
 
 def pipeline_stats(conn: psycopg.Connection) -> dict[str, Any]:
