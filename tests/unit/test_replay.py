@@ -94,6 +94,13 @@ def test_to_message_turns_empty_cells_into_none():
     assert (message.company, message.state, message.date_received, message.tags) == (None, None, None, [])
 
 
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_to_message_turns_blank_text_into_none(blank):
+    message = rp.to_message(make_row(1, company=blank, state=blank))
+
+    assert (message.company, message.state) == (None, None)
+
+
 def test_replay_saves_labels_and_sends_each_complaint(saved):
     (sent, skipped), producer, _ = run([make_row(1), make_row(2, product="Mortgage")], saved)
 
