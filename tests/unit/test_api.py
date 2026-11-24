@@ -425,3 +425,12 @@ def test_other_sites_may_not_call_the_api(make_app):
     response = preflight(make_app().client, "https://somewhere-else.example")
 
     assert "access-control-allow-origin" not in response.headers
+
+
+def test_eval_summary_lists_every_approach_and_the_threshold_sweep(make_app):
+    body = make_app().client.get("/evals/summary").json()
+
+    in_use = [entry for entry in body["approaches"] if entry["in_use"]]
+    assert [entry["approach"] for entry in in_use] == ["classifier"]
+    assert in_use[0]["sample_size"] == 1000
+    assert body["confidence_threshold"]["rows"][0]["threshold"] == 0.0

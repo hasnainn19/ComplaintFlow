@@ -22,6 +22,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from api.eval_summary import load_summary
 from pipeline.config import get_settings
 from pipeline.db import (
     ComplaintView,
@@ -185,6 +186,44 @@ class StatsOut(BaseModel):
     median_enrichment_ms: float | None
 
 
+class ApproachOut(BaseModel):
+    """One approach's scores on the evaluation sample."""
+
+    approach: str
+    label: str
+    in_use: bool
+    sample_size: int
+    run_at: datetime
+
+    product_accuracy: float
+    issue_accuracy: float
+    issue_macro_f1: float
+    cost_per_1000_usd: float
+    median_ms: float
+    p95_ms: float
+
+
+class ThresholdRowOut(BaseModel):
+    """What sending every answer below this confidence to review gives; None where nothing is left to score."""
+
+    threshold: float
+    review_rate: float
+    kept_product_accuracy: float | None
+    kept_issue_accuracy: float | None
+    kept_issue_macro_f1: float | None
+    reviewed_issue_accuracy: float | None
+
+
+class ConfidenceThresholdOut(BaseModel):
+    current_threshold: float
+    rows: list[ThresholdRowOut]
+
+
+class EvalSummaryOut(BaseModel):
+    approaches: list[ApproachOut]
+    confidence_threshold: ConfidenceThresholdOut | None
+
+
 def to_result_out(result: ResultRecord) -> ResultOut:
     return ResultOut(
         product=result.product,
@@ -318,6 +357,13 @@ def get_stats(conn: psycopg.Connection = Depends(get_conn)) -> StatsOut:
     """Totals for the whole pipeline. Today means since midnight UTC, when the daily LLM cap resets."""
 
     return StatsOut(**pipeline_stats(conn), llm_daily_cap=get_settings().llm_daily_cap)
+
+
+@app.get("/evals/summary", response_model=EvalSummaryOut)
+def get_eval_summary() -> EvalSummaryOut:
+    """The scores of every approach compared on the same evaluation sample, and the confidence threshold sweep."""
+
+    return EvalSummaryOut.model_validate(load_summary())
 
 
 @app.get(
