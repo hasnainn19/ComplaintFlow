@@ -1,0 +1,1299 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ComplaintFlow API",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Health",
+        "description": "Report whether Postgres and Kafka are reachable: 200 if both are, 503 if not.",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "503": {
+            "description": "Postgres or Kafka is unavailable"
+          }
+        }
+      }
+    },
+    "/complaints": {
+      "post": {
+        "summary": "Submit Complaint",
+        "description": "Accept a complaint for classification.\n\nReturns 202 straight away: classification happens shortly afterwards in the\nworkers. Use the returned ID with GET /complaints/{id} to see the result.",
+        "operationId": "submit_complaint_complaints_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComplaintIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComplaintAccepted"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "This client has submitted too many complaints; wait for Retry-After seconds"
+          },
+          "503": {
+            "description": "The database or Kafka is unavailable; retry later"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/complaints/samples": {
+      "post": {
+        "summary": "Submit Sample",
+        "description": "Send a real CFPB complaint, picked at random, through the pipeline.\n\nIt counts towards the same hourly limit as POST /complaints. Its true product\nand issue are saved so the result can be checked, but are not returned.",
+        "operationId": "submit_sample_complaints_samples_post",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComplaintAccepted"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "This client has submitted too many complaints; wait for Retry-After seconds"
+          },
+          "503": {
+            "description": "The database or Kafka is unavailable; retry later"
+          }
+        }
+      }
+    },
+    "/complaints/recent": {
+      "get": {
+        "summary": "Get Recent Complaints",
+        "description": "The newest complaints first, each in its current state: queued, classified, or sent to review.",
+        "operationId": "get_recent_complaints_complaints_recent_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecentComplaintOut"
+                  },
+                  "title": "Response Get Recent Complaints Complaints Recent Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/complaints/{complaint_id}": {
+      "get": {
+        "summary": "Get Complaint Status",
+        "description": "A complaint, its classification, its summary and when each step happened.\n\nStatus is \"queued\" until a result is saved.",
+        "operationId": "get_complaint_status_complaints__complaint_id__get",
+        "parameters": [
+          {
+            "name": "complaint_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Complaint Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComplaintOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Complaint not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stats": {
+      "get": {
+        "summary": "Get Stats",
+        "description": "Totals for the whole pipeline. Today means since midnight UTC, when the daily LLM cap resets.",
+        "operationId": "get_stats_stats_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/evals/summary": {
+      "get": {
+        "summary": "Get Eval Summary",
+        "description": "The scores of every approach compared on the same evaluation sample, and the confidence threshold sweep.",
+        "operationId": "get_eval_summary_evals_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalSummaryOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/demo-login": {
+      "post": {
+        "summary": "Demo Login",
+        "description": "Check the review demo password and return a token for the review actions, valid for 8 hours.\n\nSend the token as \"Authorization: Bearer <token>\".",
+        "operationId": "demo_login_auth_demo_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Wrong password"
+          },
+          "429": {
+            "description": "Too many attempts; wait for Retry-After seconds"
+          },
+          "503": {
+            "description": "No review password is set on the server"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/review/queue": {
+      "get": {
+        "summary": "Get Review Queue",
+        "description": "Complaints waiting for review, oldest first. Anyone can read the queue; deciding needs a reviewer token.",
+        "operationId": "get_review_queue_review_queue_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReviewItemOut"
+                  },
+                  "title": "Response Get Review Queue Review Queue Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/review/labels": {
+      "get": {
+        "summary": "Get Review Labels",
+        "description": "Every product a reviewer can choose, each with the issues it can be paired with.",
+        "operationId": "get_review_labels_review_labels_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LabelOptionOut"
+                  },
+                  "type": "array",
+                  "title": "Response Get Review Labels Review Labels Get"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The classifier's files are not on the server"
+          }
+        }
+      }
+    },
+    "/review/{complaint_id}": {
+      "post": {
+        "summary": "Review Complaint",
+        "description": "Confirm the classifier's answer, or correct it to another product and issue.\n\nSend the classifier's own product and issue to confirm it.",
+        "operationId": "review_complaint_review__complaint_id__post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "complaint_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Complaint Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No valid reviewer token"
+          },
+          "404": {
+            "description": "No classified complaint with this ID"
+          },
+          "409": {
+            "description": "The complaint is not waiting for review"
+          },
+          "422": {
+            "description": "Not a product and issue pair the classifier uses"
+          }
+        }
+      }
+    },
+    "/stream": {
+      "get": {
+        "summary": "Stream",
+        "description": "Each complaint's progress as it happens: received, classified or review, enriched, and reviewed.\n\nStarts with new events only; load GET /complaints/recent first for what has already happened.\nAn event can arrive more than once (a retried message is announced again), so apply each by\ncomplaint ID.",
+        "operationId": "stream_stream_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string"
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "retry": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Too many browsers are connected"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ApproachOut": {
+        "properties": {
+          "approach": {
+            "type": "string",
+            "title": "Approach"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "in_use": {
+            "type": "boolean",
+            "title": "In Use"
+          },
+          "sample_size": {
+            "type": "integer",
+            "title": "Sample Size"
+          },
+          "run_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Run At"
+          },
+          "product_accuracy": {
+            "type": "number",
+            "title": "Product Accuracy"
+          },
+          "issue_accuracy": {
+            "type": "number",
+            "title": "Issue Accuracy"
+          },
+          "issue_macro_f1": {
+            "type": "number",
+            "title": "Issue Macro F1"
+          },
+          "cost_per_1000_usd": {
+            "type": "number",
+            "title": "Cost Per 1000 Usd"
+          },
+          "median_ms": {
+            "type": "number",
+            "title": "Median Ms"
+          },
+          "p95_ms": {
+            "type": "number",
+            "title": "P95 Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "approach",
+          "label",
+          "in_use",
+          "sample_size",
+          "run_at",
+          "product_accuracy",
+          "issue_accuracy",
+          "issue_macro_f1",
+          "cost_per_1000_usd",
+          "median_ms",
+          "p95_ms"
+        ],
+        "title": "ApproachOut",
+        "description": "One approach's scores on the evaluation sample."
+      },
+      "ComplaintAccepted": {
+        "properties": {
+          "complaint_id": {
+            "type": "string",
+            "title": "Complaint Id"
+          },
+          "status": {
+            "type": "string",
+            "const": "queued",
+            "title": "Status",
+            "default": "queued"
+          }
+        },
+        "type": "object",
+        "required": [
+          "complaint_id"
+        ],
+        "title": "ComplaintAccepted"
+      },
+      "ComplaintIn": {
+        "properties": {
+          "narrative": {
+            "type": "string",
+            "maxLength": 10000,
+            "minLength": 20,
+            "title": "Narrative"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State",
+            "examples": [
+              "DE"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "narrative"
+        ],
+        "title": "ComplaintIn",
+        "description": "What a caller sends to submit a complaint. Only the narrative is required."
+      },
+      "ComplaintOut": {
+        "properties": {
+          "complaint_id": {
+            "type": "string",
+            "title": "Complaint Id"
+          },
+          "narrative": {
+            "type": "string",
+            "title": "Narrative"
+          },
+          "date_received": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Received"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Received At"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "queued"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "done",
+                  "needs_review"
+                ]
+              }
+            ],
+            "title": "Status"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResultOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "enrichment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EnrichmentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timeline": {
+            "$ref": "#/components/schemas/TimelineOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "complaint_id",
+          "narrative",
+          "source",
+          "received_at",
+          "status",
+          "timeline"
+        ],
+        "title": "ComplaintOut"
+      },
+      "ConfidenceThresholdOut": {
+        "properties": {
+          "current_threshold": {
+            "type": "number",
+            "title": "Current Threshold"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ThresholdRowOut"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "current_threshold",
+          "rows"
+        ],
+        "title": "ConfidenceThresholdOut"
+      },
+      "EnrichmentOut": {
+        "properties": {
+          "urgency": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Urgency"
+          },
+          "urgency_reason": {
+            "type": "string",
+            "title": "Urgency Reason"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "urgency",
+          "urgency_reason",
+          "summary"
+        ],
+        "title": "EnrichmentOut",
+        "description": "The LLM's summary and urgency as shown to callers; costs and token counts stay internal."
+      },
+      "EvalSummaryOut": {
+        "properties": {
+          "approaches": {
+            "items": {
+              "$ref": "#/components/schemas/ApproachOut"
+            },
+            "type": "array",
+            "title": "Approaches"
+          },
+          "confidence_threshold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfidenceThresholdOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "approaches",
+          "confidence_threshold"
+        ],
+        "title": "EvalSummaryOut"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "LabelOptionOut": {
+        "properties": {
+          "product": {
+            "type": "string",
+            "title": "Product"
+          },
+          "issues": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Issues"
+          }
+        },
+        "type": "object",
+        "required": [
+          "product",
+          "issues"
+        ],
+        "title": "LabelOptionOut",
+        "description": "A product and the issues the classifier pairs with it."
+      },
+      "LoginIn": {
+        "properties": {
+          "password": {
+            "type": "string",
+            "title": "Password"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "title": "LoginIn"
+      },
+      "LoginOut": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "expires_at"
+        ],
+        "title": "LoginOut"
+      },
+      "RecentComplaintOut": {
+        "properties": {
+          "complaint_id": {
+            "type": "string",
+            "title": "Complaint Id"
+          },
+          "narrative_preview": {
+            "type": "string",
+            "title": "Narrative Preview"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Received At"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "queued"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "done",
+                  "needs_review"
+                ]
+              }
+            ],
+            "title": "Status"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResultOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "enrichment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EnrichmentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "complaint_id",
+          "narrative_preview",
+          "source",
+          "received_at",
+          "status"
+        ],
+        "title": "RecentComplaintOut"
+      },
+      "ResultOut": {
+        "properties": {
+          "product": {
+            "type": "string",
+            "title": "Product"
+          },
+          "issue": {
+            "type": "string",
+            "title": "Issue"
+          },
+          "confidence": {
+            "type": "number",
+            "title": "Confidence"
+          },
+          "decided_by": {
+            "type": "string",
+            "enum": [
+              "model",
+              "human"
+            ],
+            "title": "Decided By"
+          },
+          "review_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "low_confidence"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Reason"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "product",
+          "issue",
+          "confidence",
+          "decided_by"
+        ],
+        "title": "ResultOut",
+        "description": "The classification as shown to callers."
+      },
+      "ReviewIn": {
+        "properties": {
+          "product": {
+            "type": "string",
+            "title": "Product"
+          },
+          "issue": {
+            "type": "string",
+            "title": "Issue"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "product",
+          "issue"
+        ],
+        "title": "ReviewIn"
+      },
+      "ReviewItemOut": {
+        "properties": {
+          "complaint_id": {
+            "type": "string",
+            "title": "Complaint Id"
+          },
+          "narrative": {
+            "type": "string",
+            "title": "Narrative"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Received At"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ResultOut"
+          },
+          "enrichment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EnrichmentOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "complaint_id",
+          "narrative",
+          "source",
+          "received_at",
+          "result"
+        ],
+        "title": "ReviewItemOut",
+        "description": "A complaint to check, in full, with the classifier's answer and the LLM's summary."
+      },
+      "ReviewOut": {
+        "properties": {
+          "complaint_id": {
+            "type": "string",
+            "title": "Complaint Id"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "corrected"
+            ],
+            "title": "Action"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ResultOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "complaint_id",
+          "action",
+          "result"
+        ],
+        "title": "ReviewOut"
+      },
+      "StatsOut": {
+        "properties": {
+          "complaints": {
+            "type": "integer",
+            "title": "Complaints"
+          },
+          "classified": {
+            "type": "integer",
+            "title": "Classified"
+          },
+          "needs_review": {
+            "type": "integer",
+            "title": "Needs Review"
+          },
+          "reviewed": {
+            "type": "integer",
+            "title": "Reviewed"
+          },
+          "enriched": {
+            "type": "integer",
+            "title": "Enriched"
+          },
+          "llm_calls_today": {
+            "type": "integer",
+            "title": "Llm Calls Today"
+          },
+          "llm_daily_cap": {
+            "type": "integer",
+            "title": "Llm Daily Cap"
+          },
+          "llm_cost_today_usd": {
+            "type": "number",
+            "title": "Llm Cost Today Usd"
+          },
+          "llm_cost_total_usd": {
+            "type": "number",
+            "title": "Llm Cost Total Usd"
+          },
+          "median_classification_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Classification Ms"
+          },
+          "median_enrichment_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Enrichment Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "complaints",
+          "classified",
+          "needs_review",
+          "reviewed",
+          "enriched",
+          "llm_calls_today",
+          "llm_daily_cap",
+          "llm_cost_today_usd",
+          "llm_cost_total_usd",
+          "median_classification_ms",
+          "median_enrichment_ms"
+        ],
+        "title": "StatsOut",
+        "description": "Counts of complaints at each stage, LLM use and cost, and median processing times."
+      },
+      "ThresholdRowOut": {
+        "properties": {
+          "threshold": {
+            "type": "number",
+            "title": "Threshold"
+          },
+          "review_rate": {
+            "type": "number",
+            "title": "Review Rate"
+          },
+          "kept_product_accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kept Product Accuracy"
+          },
+          "kept_issue_accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kept Issue Accuracy"
+          },
+          "kept_issue_macro_f1": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kept Issue Macro F1"
+          },
+          "reviewed_issue_accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed Issue Accuracy"
+          }
+        },
+        "type": "object",
+        "required": [
+          "threshold",
+          "review_rate",
+          "kept_product_accuracy",
+          "kept_issue_accuracy",
+          "kept_issue_macro_f1",
+          "reviewed_issue_accuracy"
+        ],
+        "title": "ThresholdRowOut",
+        "description": "What sending every answer below this confidence to review gives; None where nothing is left to score."
+      },
+      "TimelineOut": {
+        "properties": {
+          "received_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Received At"
+          },
+          "classified_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classified At"
+          },
+          "summarised_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summarised At"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "received_at"
+        ],
+        "title": "TimelineOut",
+        "description": "When each step happened; a step that has not happened yet is None."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}
