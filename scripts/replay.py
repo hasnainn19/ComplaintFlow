@@ -34,10 +34,7 @@ DEFAULT_FILE = Path("data/processed/test.parquet")
 
 
 def missing(value: Any) -> bool:
-    """True for None, the NaN/NaT pandas uses for empty cells, and blank text."""
-
-    if isinstance(value, str):
-        return not value.strip()
+    """True for None and for the NaN/NaT pandas uses for empty cells."""
 
     return value is None or (isinstance(value, float) and math.isnan(value)) or value is pd.NaT
 

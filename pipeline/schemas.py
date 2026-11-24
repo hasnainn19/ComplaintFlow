@@ -7,9 +7,9 @@ instead of silently misread.
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 SCHEMA_VERSION = 1
 
@@ -17,6 +17,17 @@ Urgency = Literal["low", "medium", "high"]
 DecidedBy = Literal["model", "human"]
 ResultStatus = Literal["done", "needs_review"]
 ReviewReason = Literal["low_confidence"]
+
+
+def blank_to_none(value: Any) -> Any:
+    if isinstance(value, str) and not value.strip():
+        return None
+
+    return value
+
+
+# Blank text counts as no value, so every way a complaint comes in stores it as null
+OptionalText = Annotated[str | None, BeforeValidator(blank_to_none)]
 
 
 class Message(BaseModel):
@@ -33,8 +44,8 @@ class ComplaintMessage(Message):
     complaint_id: str
     narrative: str
     date_received: date | None = None
-    company: str | None = None
-    state: str | None = None
+    company: OptionalText = None
+    state: OptionalText = None
     tags: list[str] = Field(default_factory=list)
     source: Literal["replay", "api", "sample"]
     enqueued_at: datetime

@@ -34,6 +34,7 @@ from pipeline.schemas import (
     ComplaintMessage,
     DecidedBy,
     EnrichmentRecord,
+    OptionalText,
     ResultRecord,
     ResultStatus,
     ReviewReason,
@@ -58,8 +59,8 @@ class ComplaintIn(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     narrative: str = Field(min_length=20, max_length=10_000)
-    company: str | None = Field(default=None, max_length=200)
-    state: str | None = Field(default=None, pattern=r"^[A-Z]{2}$", examples=["DE"])
+    company: OptionalText = Field(default=None, max_length=200)
+    state: OptionalText = Field(default=None, pattern=r"^[A-Z]{2}$", examples=["DE"])
 
 
 class ComplaintAccepted(BaseModel):

@@ -45,6 +45,13 @@ def test_complaint_round_trips_through_json():
     assert restored.schema_version == 1
 
 
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_blank_company_and_state_become_none(blank):
+    complaint = make_complaint(company=blank, state=blank)
+
+    assert (complaint.company, complaint.state) == (None, None)
+
+
 def test_unknown_source_is_rejected():
     with pytest.raises(ValidationError):
         make_complaint(source="email")

@@ -42,6 +42,16 @@ def test_each_submission_gets_its_own_id(make_app):
     assert first["complaint_id"] != second["complaint_id"]
 
 
+def test_blank_company_and_state_are_saved_as_none(make_app):
+    app = make_app()
+
+    response = app.client.post("/complaints", json={"narrative": NARRATIVE, "company": "  ", "state": ""})
+
+    assert response.status_code == 202
+    [saved] = app.saved
+    assert (saved.company, saved.state) == (None, None)
+
+
 @pytest.mark.parametrize(
     "body",
     [
