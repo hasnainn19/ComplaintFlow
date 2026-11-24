@@ -2,6 +2,10 @@
 
 Every change to a "starting value" from the spec's Decisions table, and every answered open question, gets a dated entry here: what changed and why. Newest first.
 
+## 2026-11-24
+
+- **The submission limit is counted in memory by the API** (`TRY_IT_LIMIT_PER_HOUR`, 10 per client address in any rolling hour; `POST /complaints` answers 429 with `Retry-After` beyond that). The demo runs one API process on one server, so a shared store such as Redis would add a service for no benefit; the counts reset when the API restarts. Requests turned away do not count. Behind a reverse proxy the API has to trust the proxy's forwarded client address (uvicorn's `--forwarded-allow-ips`), or every visitor would share one limit.
+
 ## 2026-11-22
 
 - **The review threshold is renamed the confidence threshold** (`REVIEW_CONFIDENCE_THRESHOLD` becomes `CONFIDENCE_THRESHOLD`, `evals/review_threshold.py` becomes `evals/confidence_threshold.py`). The setting is the minimum confidence for an answer to be decided automatically; sending the rest to review is what it leads to, not what it is. The sweep was run again under the new name with identical numbers, and earlier entries use the new name.

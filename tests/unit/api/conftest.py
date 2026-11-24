@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api import dependencies, main
+from api.rate_limit import RateLimiter, get_try_it_limiter
 from api.routes import complaints, health, stats
 
 
@@ -40,14 +41,14 @@ class FakeApp:
         self.stats = {}
 
 
-
 @pytest.fixture
 def make_app(monkeypatch):
     """Build a test client with Postgres and Kafka each either up or down."""
 
-    def build(postgres_up: bool = True, kafka_up: bool = True) -> FakeApp:
+    def build(postgres_up: bool = True, kafka_up: bool = True, try_it_limit: int = 10) -> FakeApp:
         producer = FakeProducer(kafka_up)
         saved = []
+        limiter = RateLimiter(try_it_limit, window_seconds=3600)
 
         def check_postgres():
             if not postgres_up:
@@ -58,6 +59,7 @@ def make_app(monkeypatch):
 
         main.app.dependency_overrides[dependencies.get_producer] = lambda: producer
         main.app.dependency_overrides[dependencies.get_conn] = lambda: None
+        main.app.dependency_overrides[get_try_it_limiter] = lambda: limiter
 
         app = FakeApp(TestClient(main.app), producer, saved)
         monkeypatch.setattr(complaints, "get_complaint", lambda conn, cid: app.complaints.get(cid))

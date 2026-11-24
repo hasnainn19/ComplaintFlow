@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from api.dependencies import get_conn, get_producer
+from api.rate_limit import limit_try_it
 from pipeline.db import (
     ComplaintView,
     get_complaint,
@@ -160,7 +161,11 @@ def to_recent_complaint_out(view: ComplaintView) -> RecentComplaintOut:
     "/complaints",
     status_code=202,
     response_model=ComplaintAccepted,
-    responses={503: {"description": "The database or Kafka is unavailable; retry later"}},
+    dependencies=[Depends(limit_try_it)],
+    responses={
+        429: {"description": "This client has submitted too many complaints; wait for Retry-After seconds"},
+        503: {"description": "The database or Kafka is unavailable; retry later"},
+    },
 )
 def submit_complaint(
     body: ComplaintIn,
