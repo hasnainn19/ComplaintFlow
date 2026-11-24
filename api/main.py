@@ -13,19 +13,26 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.routes import auth, complaints, health, review, stats
+from api.live import EventHub, EventRelay
+from api.routes import auth, complaints, health, review, stats, stream
 from pipeline.config import get_settings
 from pipeline.kafka import make_producer
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Create one Kafka producer when the server starts, shared by all requests."""
+    """Create one Kafka producer and start relaying live events when the server starts."""
 
     app.state.producer = make_producer()
+
+    app.state.hub = EventHub()
+    relay = EventRelay(app.state.hub)
+    relay.start()
+
     yield
 
-    # Runs on shutdown: wait for any messages still being sent
+    # Runs on shutdown: stop reading events and wait for any messages still being sent
+    relay.stop()
     app.state.producer.flush(10)
 
 
@@ -47,3 +54,4 @@ app.include_router(complaints.router)
 app.include_router(stats.router)
 app.include_router(auth.router)
 app.include_router(review.router)
+app.include_router(stream.router)
