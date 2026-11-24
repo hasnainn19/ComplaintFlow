@@ -48,7 +48,7 @@ class ComplaintMessage(Message):
     company: OptionalText = None
     state: OptionalText = None
     tags: list[str] = Field(default_factory=list)
-    source: Literal["replay", "api", "sample"]
+    source: Literal["replay", "api", "sample", "feed"]
     enqueued_at: datetime
 
 

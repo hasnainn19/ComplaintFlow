@@ -44,6 +44,8 @@ class Settings(BaseSettings):
     try_it_limit_per_hour: int = 10
     review_demo_password: SecretStr | None = None
     cors_allowed_origins: str = "http://localhost:3000"
+    feed_interval_seconds: float = 10.0
+    feed_retention_days: int = 7
 
     @property
     def retry_delays(self) -> list[int]:

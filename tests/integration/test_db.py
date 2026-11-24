@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import psycopg
 import pytest
@@ -240,6 +240,21 @@ def test_only_complaints_waiting_for_review_can_be_decided(conn):
     assert db.record_review(conn, "unknown", "Mortgage", "Payoff", reviewer="demo") is None
     assert db.get_result(conn, "8123456").product == "Credit card"
     assert len(saved_reviews(conn)) == 1
+
+
+def test_old_feed_complaints_are_deleted_with_everything_saved_for_them(conn):
+    for complaint_id, source, days_ago in [("old-feed", "feed", 8), ("new-feed", "feed", 1), ("old-api", "api", 30)]:
+        db.insert_complaint(conn, make_complaint(complaint_id).model_copy(update={"source": source}))
+        received(conn, complaint_id, datetime.now(timezone.utc) - timedelta(days=days_ago))
+        db.insert_result(conn, make_result(complaint_id))
+        db.insert_enrichment(conn, make_enrichment(complaint_id))
+
+    assert db.delete_old_feed(conn, older_than_days=7) == 1
+
+    assert db.get_complaint(conn, "old-feed") is None
+    assert (db.get_result(conn, "old-feed"), db.get_enrichment(conn, "old-feed")) == (None, None)
+    assert db.get_complaint(conn, "new-feed") is not None
+    assert db.get_complaint(conn, "old-api") is not None
 
 
 def test_pipeline_stats_count_each_stage_and_time(conn):
