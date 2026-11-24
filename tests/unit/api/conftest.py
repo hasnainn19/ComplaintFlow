@@ -1,0 +1,73 @@
+"""A test client for the API with fakes in place of Kafka and Postgres."""
+
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from api import dependencies, main
+from api.routes import complaints, health, stats
+
+
+class FakeProducer:
+    def __init__(self, kafka_up: bool = True):
+        self.kafka_up = kafka_up
+        self.sent = []
+
+    def list_topics(self, timeout):
+        if not self.kafka_up:
+            raise RuntimeError("no broker answered")
+
+    def produce(self, topic, key, value, on_delivery):
+        self.sent.append((topic, key, value))
+        on_delivery(None if self.kafka_up else "broker unavailable", None)
+
+    def flush(self, timeout):
+        return 0
+
+
+class FakeApp:
+    """The test client plus the fakes behind it, so tests can set up and inspect data."""
+
+    def __init__(self, client: TestClient, producer: FakeProducer, saved: list):
+        self.client = client
+        self.producer = producer
+        self.saved = saved
+        self.complaints = {}
+        self.results = {}
+        self.enrichments = {}
+        self.recent = []
+        self.stats = {}
+
+
+
+@pytest.fixture
+def make_app(monkeypatch):
+    """Build a test client with Postgres and Kafka each either up or down."""
+
+    def build(postgres_up: bool = True, kafka_up: bool = True) -> FakeApp:
+        producer = FakeProducer(kafka_up)
+        saved = []
+
+        def check_postgres():
+            if not postgres_up:
+                raise RuntimeError("connection refused")
+
+        monkeypatch.setattr(health, "check_postgres", check_postgres)
+        monkeypatch.setattr(complaints, "insert_complaint", lambda conn, complaint: saved.append(complaint))
+
+        main.app.dependency_overrides[dependencies.get_producer] = lambda: producer
+        main.app.dependency_overrides[dependencies.get_conn] = lambda: None
+
+        app = FakeApp(TestClient(main.app), producer, saved)
+        monkeypatch.setattr(complaints, "get_complaint", lambda conn, cid: app.complaints.get(cid))
+        monkeypatch.setattr(complaints, "get_result", lambda conn, cid: app.results.get(cid))
+        monkeypatch.setattr(complaints, "get_enrichment", lambda conn, cid: app.enrichments.get(cid))
+        monkeypatch.setattr(complaints, "recent_complaints", lambda conn, limit: app.recent[:limit])
+        monkeypatch.setattr(stats, "pipeline_stats", lambda conn: app.stats)
+
+        return app
+
+    yield build
+
+    main.app.dependency_overrides.clear()

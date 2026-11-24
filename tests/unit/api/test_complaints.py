@@ -1,4 +1,4 @@
-"""Unit tests for api/main.py, with fakes in place of Kafka and Postgres."""
+"""Unit tests for submitting complaints and reading them back."""
 
 from __future__ import annotations
 
@@ -6,99 +6,13 @@ from datetime import date, datetime, timezone
 
 import psycopg
 import pytest
-from fastapi.testclient import TestClient
 
-from api import main
-from pipeline.config import Settings
+from api import dependencies, main
+from api.routes import complaints
 from pipeline.db import ComplaintView
 from pipeline.schemas import ComplaintMessage, EnrichmentRecord, ResultRecord
 
 NARRATIVE = "I was charged a late fee even though I paid on time."
-
-
-class FakeProducer:
-    def __init__(self, kafka_up: bool = True):
-        self.kafka_up = kafka_up
-        self.sent = []
-
-    def list_topics(self, timeout):
-        if not self.kafka_up:
-            raise RuntimeError("no broker answered")
-
-    def produce(self, topic, key, value, on_delivery):
-        self.sent.append((topic, key, value))
-        on_delivery(None if self.kafka_up else "broker unavailable", None)
-
-    def flush(self, timeout):
-        return 0
-
-
-class FakeApp:
-    """The test client plus the fakes behind it, so tests can set up and inspect data."""
-
-    def __init__(self, client: TestClient, producer: FakeProducer, saved: list):
-        self.client = client
-        self.producer = producer
-        self.saved = saved
-        self.complaints = {}
-        self.results = {}
-        self.enrichments = {}
-        self.recent = []
-        self.stats = {}
-
-
-@pytest.fixture
-def make_app(monkeypatch):
-    """Build a test client with Postgres and Kafka each either up or down."""
-
-    def build(postgres_up: bool = True, kafka_up: bool = True) -> FakeApp:
-        producer = FakeProducer(kafka_up)
-        saved = []
-
-        def check_postgres():
-            if not postgres_up:
-                raise RuntimeError("connection refused")
-
-        monkeypatch.setattr(main, "check_postgres", check_postgres)
-        monkeypatch.setattr(main, "insert_complaint", lambda conn, complaint: saved.append(complaint))
-
-        main.app.dependency_overrides[main.get_producer] = lambda: producer
-        main.app.dependency_overrides[main.get_conn] = lambda: None
-
-        app = FakeApp(TestClient(main.app), producer, saved)
-        monkeypatch.setattr(main, "get_complaint", lambda conn, cid: app.complaints.get(cid))
-        monkeypatch.setattr(main, "get_result", lambda conn, cid: app.results.get(cid))
-        monkeypatch.setattr(main, "get_enrichment", lambda conn, cid: app.enrichments.get(cid))
-        monkeypatch.setattr(main, "recent_complaints", lambda conn, limit: app.recent[:limit])
-        monkeypatch.setattr(main, "pipeline_stats", lambda conn: app.stats)
-
-        return app
-
-    yield build
-
-    main.app.dependency_overrides.clear()
-
-
-def test_health_is_ok_when_everything_is_up(make_app):
-    response = make_app().client.get("/health")
-
-    assert response.status_code == 200
-    assert response.json() == {"postgres": "ok", "kafka": "ok"}
-
-
-@pytest.mark.parametrize(
-    ("postgres_up", "kafka_up", "expected"),
-    [
-        (False, True, {"postgres": "unavailable", "kafka": "ok"}),
-        (True, False, {"postgres": "ok", "kafka": "unavailable"}),
-        (False, False, {"postgres": "unavailable", "kafka": "unavailable"}),
-    ],
-)
-def test_health_reports_what_is_down(make_app, postgres_up, kafka_up, expected):
-    response = make_app(postgres_up, kafka_up).client.get("/health")
-
-    assert response.status_code == 503
-    assert response.json() == expected
 
 
 def test_submit_saves_and_queues_the_complaint(make_app):
@@ -156,12 +70,12 @@ def test_submit_returns_503_when_kafka_is_down(make_app):
 
 def test_submit_returns_503_when_the_database_is_down(make_app, monkeypatch):
     app = make_app()
-    del main.app.dependency_overrides[main.get_conn]
+    del main.app.dependency_overrides[dependencies.get_conn]
 
     def refuse(settings):
         raise psycopg.OperationalError("connection refused")
 
-    monkeypatch.setattr(main, "connect", refuse)
+    monkeypatch.setattr(dependencies, "connect", refuse)
 
     response = app.client.post("/complaints", json={"narrative": NARRATIVE})
 
@@ -318,7 +232,7 @@ def test_long_narratives_are_cut_to_a_preview(make_app):
 
     [item] = app.client.get("/complaints/recent").json()
 
-    assert len(item["narrative_preview"]) == main.NARRATIVE_PREVIEW_CHARS
+    assert len(item["narrative_preview"]) == complaints.NARRATIVE_PREVIEW_CHARS
 
 
 def test_recent_is_not_mistaken_for_a_complaint_id(make_app):
@@ -333,29 +247,6 @@ def test_recent_limit_must_be_between_1_and_200(make_app, limit):
     response = make_app().client.get(f"/complaints/recent?limit={limit}")
 
     assert response.status_code == 422
-
-
-def test_stats_include_the_daily_llm_cap(make_app, monkeypatch):
-    app = make_app()
-    app.stats = {
-        "complaints": 1000,
-        "classified": 998,
-        "needs_review": 74,
-        "reviewed": 3,
-        "enriched": 808,
-        "llm_calls_today": 500,
-        "llm_cost_today_usd": 0.036,
-        "llm_cost_total_usd": 0.058,
-        "median_classification_ms": 231.0,
-        "median_enrichment_ms": None,
-    }
-    monkeypatch.setattr(main, "get_settings", lambda: Settings(_env_file=None, llm_daily_cap=500))
-
-    body = app.client.get("/stats").json()
-
-    assert (body["classified"], body["needs_review"], body["reviewed"]) == (998, 74, 3)
-    assert (body["llm_calls_today"], body["llm_daily_cap"]) == (500, 500)
-    assert body["median_enrichment_ms"] is None
 
 
 def test_timeline_of_a_new_complaint_has_only_its_arrival(make_app):
@@ -398,39 +289,3 @@ def test_a_result_decided_by_the_model_has_no_review_time(make_app):
 
     assert app.client.get("/complaints/8123456").json()["timeline"]["reviewed_at"] is None
 
-
-def preflight(client: TestClient, origin: str):
-    """The OPTIONS request a browser sends before a cross-origin POST with a JSON body."""
-
-    return client.options(
-        "/complaints",
-        headers={
-            "Origin": origin,
-            "Access-Control-Request-Method": "POST",
-            "Access-Control-Request-Headers": "Content-Type",
-        },
-    )
-
-
-def test_the_demo_site_may_call_the_api(make_app):
-    allowed = main.get_settings().cors_origins[0]
-
-    response = preflight(make_app().client, allowed)
-
-    assert response.status_code == 200
-    assert response.headers["access-control-allow-origin"] == allowed
-
-
-def test_other_sites_may_not_call_the_api(make_app):
-    response = preflight(make_app().client, "https://somewhere-else.example")
-
-    assert "access-control-allow-origin" not in response.headers
-
-
-def test_eval_summary_lists_every_approach_and_the_threshold_sweep(make_app):
-    body = make_app().client.get("/evals/summary").json()
-
-    in_use = [entry for entry in body["approaches"] if entry["in_use"]]
-    assert [entry["approach"] for entry in in_use] == ["classifier"]
-    assert in_use[0]["sample_size"] == 1000
-    assert body["confidence_threshold"]["rows"][0]["threshold"] == 0.0
