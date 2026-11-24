@@ -34,6 +34,7 @@ class FakeApp:
         self.client = client
         self.producer = producer
         self.saved = saved
+        self.labels = {}
         self.complaints = {}
         self.results = {}
         self.enrichments = {}
@@ -55,13 +56,18 @@ def make_app(monkeypatch):
                 raise RuntimeError("connection refused")
 
         monkeypatch.setattr(health, "check_postgres", check_postgres)
-        monkeypatch.setattr(complaints, "insert_complaint", lambda conn, complaint: saved.append(complaint))
 
         main.app.dependency_overrides[dependencies.get_producer] = lambda: producer
         main.app.dependency_overrides[dependencies.get_conn] = lambda: None
         main.app.dependency_overrides[get_try_it_limiter] = lambda: limiter
 
         app = FakeApp(TestClient(main.app), producer, saved)
+
+        def insert_complaint(conn, complaint, true_product=None, true_issue=None):
+            saved.append(complaint)
+            app.labels[complaint.complaint_id] = (true_product, true_issue)
+
+        monkeypatch.setattr(complaints, "insert_complaint", insert_complaint)
         monkeypatch.setattr(complaints, "get_complaint", lambda conn, cid: app.complaints.get(cid))
         monkeypatch.setattr(complaints, "get_result", lambda conn, cid: app.results.get(cid))
         monkeypatch.setattr(complaints, "get_enrichment", lambda conn, cid: app.enrichments.get(cid))

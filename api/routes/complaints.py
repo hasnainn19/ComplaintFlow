@@ -1,10 +1,17 @@
-"""Submitting complaints and reading them back: POST /complaints, GET /complaints/recent and GET /complaints/{id}."""
+"""Submitting complaints and reading them back.
+
+POST /complaints, POST /complaints/samples, GET /complaints/recent and GET /complaints/{id}.
+"""
 
 from __future__ import annotations
 
+import json
 import logging
+import random
 from datetime import date, datetime, timezone
-from typing import Literal
+from functools import lru_cache
+from pathlib import Path
+from typing import Any, Literal
 from uuid import uuid4
 
 import psycopg
@@ -39,6 +46,9 @@ router = APIRouter()
 
 # Enough of a complaint to recognise it on a card; the full text comes from GET /complaints/{id}
 NARRATIVE_PREVIEW_CHARS = 280
+
+# Real CFPB complaints with their true labels, written by scripts/make_samples.py
+SAMPLES_FILE = Path(__file__).parents[1] / "samples.json"
 
 
 class ComplaintIn(BaseModel):
@@ -157,15 +167,45 @@ def to_recent_complaint_out(view: ComplaintView) -> RecentComplaintOut:
     )
 
 
+def queue_complaint(
+    conn: psycopg.Connection,
+    producer: Producer,
+    complaint: ComplaintMessage,
+    true_product: str | None = None,
+    true_issue: str | None = None,
+) -> ComplaintAccepted:
+    """Save the complaint, then send it to the classifier."""
+
+    # Saved before sending, so a GET straight after this request finds the complaint
+    insert_complaint(conn, complaint, true_product=true_product, true_issue=true_issue)
+
+    try:
+        send(producer, TOPIC_RAW, complaint.complaint_id, complaint)
+    except KafkaDeliveryError:
+        # The saved row is left behind; it is never processed, and the caller is told to retry
+        log.exception("Could not queue complaint %s", complaint.complaint_id)
+        raise HTTPException(status_code=503, detail="Could not queue the complaint, please retry")
+
+    return ComplaintAccepted(complaint_id=complaint.complaint_id)
+
+
+@lru_cache
+def load_samples() -> list[dict[str, Any]]:
+    return json.loads(SAMPLES_FILE.read_text(encoding="utf-8"))
+
+
+SUBMIT_RESPONSES = {
+    429: {"description": "This client has submitted too many complaints; wait for Retry-After seconds"},
+    503: {"description": "The database or Kafka is unavailable; retry later"},
+}
+
+
 @router.post(
     "/complaints",
     status_code=202,
     response_model=ComplaintAccepted,
     dependencies=[Depends(limit_try_it)],
-    responses={
-        429: {"description": "This client has submitted too many complaints; wait for Retry-After seconds"},
-        503: {"description": "The database or Kafka is unavailable; retry later"},
-    },
+    responses=SUBMIT_RESPONSES,
 )
 def submit_complaint(
     body: ComplaintIn,
@@ -188,17 +228,39 @@ def submit_complaint(
         enqueued_at=datetime.now(timezone.utc),
     )
 
-    # Saved before sending, so a GET straight after this request finds the complaint
-    insert_complaint(conn, complaint)
+    return queue_complaint(conn, producer, complaint)
 
-    try:
-        send(producer, TOPIC_RAW, complaint.complaint_id, complaint)
-    except KafkaDeliveryError:
-        # The saved row is left behind; it is never processed, and the caller is told to retry
-        log.exception("Could not queue complaint %s", complaint.complaint_id)
-        raise HTTPException(status_code=503, detail="Could not queue the complaint, please retry")
 
-    return ComplaintAccepted(complaint_id=complaint.complaint_id)
+@router.post(
+    "/complaints/samples",
+    status_code=202,
+    response_model=ComplaintAccepted,
+    dependencies=[Depends(limit_try_it)],
+    responses=SUBMIT_RESPONSES,
+)
+def submit_sample(
+    conn: psycopg.Connection = Depends(get_conn),
+    producer: Producer = Depends(get_producer),
+) -> ComplaintAccepted:
+    """Send a real CFPB complaint, picked at random, through the pipeline.
+
+    It counts towards the same hourly limit as POST /complaints. Its true product
+    and issue are saved so the result can be checked, but are not returned.
+    """
+
+    sample = random.choice(load_samples())
+
+    complaint = ComplaintMessage(
+        complaint_id=f"sample-{uuid4().hex}",
+        narrative=sample["narrative"],
+        date_received=datetime.now(timezone.utc).date(),
+        company=sample["company"],
+        state=sample["state"],
+        source="sample",
+        enqueued_at=datetime.now(timezone.utc),
+    )
+
+    return queue_complaint(conn, producer, complaint, sample["product"], sample["issue"])
 
 
 # Declared before /complaints/{complaint_id}, which would otherwise treat "recent" as an ID
