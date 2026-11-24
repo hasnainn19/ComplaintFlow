@@ -9,6 +9,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from api import main
+from pipeline.config import Settings
+from pipeline.db import ComplaintView
 from pipeline.schemas import ComplaintMessage, EnrichmentRecord, ResultRecord
 
 NARRATIVE = "I was charged a late fee even though I paid on time."
@@ -41,6 +43,8 @@ class FakeApp:
         self.complaints = {}
         self.results = {}
         self.enrichments = {}
+        self.recent = []
+        self.stats = {}
 
 
 @pytest.fixture
@@ -65,6 +69,8 @@ def make_app(monkeypatch):
         monkeypatch.setattr(main, "get_complaint", lambda conn, cid: app.complaints.get(cid))
         monkeypatch.setattr(main, "get_result", lambda conn, cid: app.results.get(cid))
         monkeypatch.setattr(main, "get_enrichment", lambda conn, cid: app.enrichments.get(cid))
+        monkeypatch.setattr(main, "recent_complaints", lambda conn, limit: app.recent[:limit])
+        monkeypatch.setattr(main, "pipeline_stats", lambda conn: app.stats)
 
         return app
 
@@ -273,3 +279,80 @@ def test_get_complaint_never_returns_internal_fields(make_app):
     assert "true_product" not in body and "true_issue" not in body
     assert "model_version" not in body["result"]
     assert "cost_usd" not in body["enrichment"] and "input_tokens" not in body["enrichment"]
+
+
+def make_result(status: str = "done") -> ResultRecord:
+    return ResultRecord(
+        complaint_id="8123456",
+        product="Credit card",
+        issue="Fees or interest",
+        confidence=0.21 if status == "needs_review" else 0.88,
+        model_version="classifier-v1",
+        decided_by="model",
+        status=status,
+        review_reason="low_confidence" if status == "needs_review" else None,
+    )
+
+
+def test_recent_complaints_show_each_in_its_current_state(make_app):
+    app = make_app()
+    app.recent = [
+        ComplaintView(stored_complaint("2"), make_result("needs_review"), make_enrichment("2")),
+        ComplaintView(stored_complaint("1"), None, None),
+    ]
+
+    body = app.client.get("/complaints/recent").json()
+
+    unsure, queued = body
+    assert (unsure["complaint_id"], unsure["status"]) == ("2", "needs_review")
+    assert (unsure["result"]["confidence"], unsure["result"]["review_reason"]) == (0.21, "low_confidence")
+    assert unsure["enrichment"]["urgency"] == "medium"
+    assert (queued["status"], queued["result"], queued["enrichment"]) == ("queued", None, None)
+    assert queued["narrative_preview"] == NARRATIVE
+
+
+def test_long_narratives_are_cut_to_a_preview(make_app):
+    app = make_app()
+    complaint = stored_complaint() | {"narrative": "x" * 1000}
+    app.recent = [ComplaintView(complaint, None, None)]
+
+    [item] = app.client.get("/complaints/recent").json()
+
+    assert len(item["narrative_preview"]) == main.NARRATIVE_PREVIEW_CHARS
+
+
+def test_recent_is_not_mistaken_for_a_complaint_id(make_app):
+    response = make_app().client.get("/complaints/recent")
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+@pytest.mark.parametrize("limit", [0, 201])
+def test_recent_limit_must_be_between_1_and_200(make_app, limit):
+    response = make_app().client.get(f"/complaints/recent?limit={limit}")
+
+    assert response.status_code == 422
+
+
+def test_stats_include_the_daily_llm_cap(make_app, monkeypatch):
+    app = make_app()
+    app.stats = {
+        "complaints": 1000,
+        "classified": 998,
+        "needs_review": 74,
+        "reviewed": 3,
+        "enriched": 808,
+        "llm_calls_today": 500,
+        "llm_cost_today_usd": 0.036,
+        "llm_cost_total_usd": 0.058,
+        "median_classification_ms": 231.0,
+        "median_enrichment_ms": None,
+    }
+    monkeypatch.setattr(main, "get_settings", lambda: Settings(_env_file=None, llm_daily_cap=500))
+
+    body = app.client.get("/stats").json()
+
+    assert (body["classified"], body["needs_review"], body["reviewed"]) == (998, 74, 3)
+    assert (body["llm_calls_today"], body["llm_daily_cap"]) == (500, 500)
+    assert body["median_enrichment_ms"] is None

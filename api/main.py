@@ -17,12 +17,21 @@ from uuid import uuid4
 
 import psycopg
 from confluent_kafka import Producer
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from pipeline.config import get_settings
-from pipeline.db import connect, get_complaint, get_enrichment, get_result, insert_complaint
+from pipeline.db import (
+    ComplaintView,
+    connect,
+    get_complaint,
+    get_enrichment,
+    get_result,
+    insert_complaint,
+    pipeline_stats,
+    recent_complaints,
+)
 from pipeline.kafka import TOPIC_RAW, KafkaDeliveryError, make_producer, send
 from pipeline.schemas import (
     ComplaintMessage,
@@ -35,6 +44,9 @@ from pipeline.schemas import (
 )
 
 log = logging.getLogger("api")
+
+# Enough of a complaint to recognise it on a card; the full text comes from GET /complaints/{id}
+NARRATIVE_PREVIEW_CHARS = 280
 
 
 @asynccontextmanager
@@ -122,6 +134,35 @@ class ComplaintOut(BaseModel):
     enrichment: EnrichmentOut | None = None
 
 
+class RecentComplaintOut(BaseModel):
+    complaint_id: str
+    narrative_preview: str
+    source: str
+    received_at: datetime
+    status: Literal["queued"] | ResultStatus
+    result: ResultOut | None = None
+    enrichment: EnrichmentOut | None = None
+
+
+class StatsOut(BaseModel):
+    """Counts of complaints at each stage, LLM use and cost, and median processing times."""
+
+    complaints: int
+    classified: int
+    needs_review: int
+    reviewed: int
+    enriched: int
+
+    llm_calls_today: int
+    llm_daily_cap: int
+    llm_cost_today_usd: float
+    llm_cost_total_usd: float
+
+    # None until something has been processed
+    median_classification_ms: float | None
+    median_enrichment_ms: float | None
+
+
 def to_result_out(result: ResultRecord) -> ResultOut:
     return ResultOut(
         product=result.product,
@@ -138,6 +179,20 @@ def to_enrichment_out(enrichment: EnrichmentRecord) -> EnrichmentOut:
         urgency=enrichment.urgency,
         urgency_reason=enrichment.urgency_reason,
         summary=enrichment.summary,
+    )
+
+
+def to_recent_complaint_out(view: ComplaintView) -> RecentComplaintOut:
+    complaint = view.complaint
+
+    return RecentComplaintOut(
+        complaint_id=complaint["complaint_id"],
+        narrative_preview=complaint["narrative"][:NARRATIVE_PREVIEW_CHARS],
+        source=complaint["source"],
+        received_at=complaint["received_at"],
+        status=view.result.status if view.result else "queued",
+        result=to_result_out(view.result) if view.result else None,
+        enrichment=to_enrichment_out(view.enrichment) if view.enrichment else None,
     )
 
 
@@ -209,6 +264,24 @@ def submit_complaint(
         raise HTTPException(status_code=503, detail="Could not queue the complaint, please retry")
 
     return ComplaintAccepted(complaint_id=complaint.complaint_id)
+
+
+# Declared before /complaints/{complaint_id}, which would otherwise treat "recent" as an ID
+@app.get("/complaints/recent", response_model=list[RecentComplaintOut])
+def get_recent_complaints(
+    limit: int = Query(default=50, ge=1, le=200),
+    conn: psycopg.Connection = Depends(get_conn),
+) -> list[RecentComplaintOut]:
+    """The newest complaints first, each in its current state: queued, classified, or sent to review."""
+
+    return [to_recent_complaint_out(view) for view in recent_complaints(conn, limit)]
+
+
+@app.get("/stats", response_model=StatsOut)
+def get_stats(conn: psycopg.Connection = Depends(get_conn)) -> StatsOut:
+    """Totals for the whole pipeline. Today means since midnight UTC, when the daily LLM cap resets."""
+
+    return StatsOut(**pipeline_stats(conn), llm_daily_cap=get_settings().llm_daily_cap)
 
 
 @app.get(

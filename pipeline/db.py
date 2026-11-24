@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from dataclasses import dataclass
 from typing import Any
 
 import psycopg
@@ -40,6 +41,47 @@ INSERT_ENRICHMENT = f"""
     VALUES ({", ".join(f"%({name})s" for name in ENRICHMENT_COLUMNS)})
     ON CONFLICT (complaint_id) DO NOTHING
 """
+
+# Each complaint with its result and enrichment, if they exist yet. to_jsonb turns a missing
+# joined row into NULL and a present one into a single object, so each reads back in one piece.
+RECENT_COMPLAINTS = """
+    SELECT c.*, to_jsonb(r) AS result, to_jsonb(e) AS enrichment
+    FROM complaints c
+    LEFT JOIN results r USING (complaint_id)
+    LEFT JOIN enrichments e USING (complaint_id)
+    ORDER BY c.received_at DESC, c.complaint_id DESC
+    LIMIT %s
+"""
+
+# Today means since midnight UTC, the same day the daily LLM cap counts
+PIPELINE_STATS = """
+    SELECT
+        (SELECT count(*) FROM complaints) AS complaints,
+        (SELECT count(*) FROM results) AS classified,
+        (SELECT count(*) FROM results WHERE status = 'needs_review') AS needs_review,
+        (SELECT count(*) FROM results WHERE decided_by = 'human') AS reviewed,
+        (SELECT count(*) FROM enrichments) AS enriched,
+
+        (SELECT count(*) FROM enrichments
+         WHERE input_tokens > 0 AND created_at >= date_trunc('day', now(), 'UTC')) AS llm_calls_today,
+        (SELECT coalesce(sum(cost_usd), 0)::float8 FROM enrichments
+         WHERE created_at >= date_trunc('day', now(), 'UTC')) AS llm_cost_today_usd,
+        (SELECT coalesce(sum(cost_usd), 0)::float8 FROM enrichments) AS llm_cost_total_usd,
+
+        (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY latency_ms) FROM results)
+            AS median_classification_ms,
+        (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY latency_ms) FROM enrichments
+         WHERE input_tokens > 0) AS median_enrichment_ms
+"""
+
+
+@dataclass
+class ComplaintView:
+    """A complaints-table row with its result and enrichment, each None until it is saved."""
+
+    complaint: dict[str, Any]
+    result: ResultRecord | None
+    enrichment: EnrichmentRecord | None
 
 
 def connect(settings: Settings | None = None) -> psycopg.Connection:
@@ -144,3 +186,32 @@ def llm_calls_today(conn: psycopg.Connection) -> int:
     ).fetchone()
 
     return row["calls"]
+
+
+def recent_complaints(conn: psycopg.Connection, limit: int) -> list[ComplaintView]:
+    """The newest complaints first, each with whatever has been saved for it so far."""
+
+    views = []
+    for row in conn.execute(RECENT_COMPLAINTS, (limit,)).fetchall():
+        result = row.pop("result")
+        enrichment = row.pop("enrichment")
+
+        views.append(
+            ComplaintView(
+                complaint=row,
+                result=ResultRecord.model_validate(result) if result else None,
+                enrichment=EnrichmentRecord.model_validate(enrichment) if enrichment else None,
+            )
+        )
+
+    return views
+
+
+def pipeline_stats(conn: psycopg.Connection) -> dict[str, Any]:
+    """Counts of complaints at each stage, today's LLM use and cost, and median processing times.
+
+    The medians are None until something has been processed. The enrichment median covers
+    LLM calls only, since a reused answer takes no LLM time.
+    """
+
+    return conn.execute(PIPELINE_STATS).fetchone()

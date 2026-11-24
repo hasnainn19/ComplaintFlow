@@ -157,3 +157,57 @@ def test_only_llm_calls_count_towards_today(conn):
         db.insert_enrichment(conn, make_enrichment(complaint_id, input_tokens=tokens))
 
     assert db.llm_calls_today(conn) == 2
+
+
+def received(conn, complaint_id: str, at: datetime) -> None:
+    """Set when a complaint arrived, so the order of saved rows does not depend on timing."""
+
+    conn.execute("UPDATE complaints SET received_at = %s WHERE complaint_id = %s", (at, complaint_id))
+
+
+def test_recent_complaints_come_newest_first_with_what_has_been_saved(conn):
+    for hour, complaint_id in enumerate(["a", "b", "c"]):
+        db.insert_complaint(conn, make_complaint(complaint_id))
+        received(conn, complaint_id, datetime(2026, 11, 20, hour, tzinfo=timezone.utc))
+
+    db.insert_result(conn, make_result("b"))
+    db.insert_enrichment(conn, make_enrichment("c"))
+
+    newest, middle, oldest = db.recent_complaints(conn, limit=10)
+
+    assert [view.complaint["complaint_id"] for view in (newest, middle, oldest)] == ["c", "b", "a"]
+    assert (newest.result, newest.enrichment.summary[:12]) == (None, "The customer")
+    assert (middle.result.product, middle.enrichment) == ("Credit card", None)
+    assert (oldest.result, oldest.enrichment) == (None, None)
+    assert len(db.recent_complaints(conn, limit=2)) == 2
+
+
+def test_pipeline_stats_count_each_stage_and_time(conn):
+    results = [
+        ("a", {"latency_ms": 100}),
+        ("b", {"latency_ms": 200, "status": "needs_review", "review_reason": "low_confidence"}),
+        ("c", {"latency_ms": 300, "decided_by": "human"}),
+    ]
+    for complaint_id, changes in results:
+        db.insert_complaint(conn, make_complaint(complaint_id))
+        db.insert_result(conn, make_result(complaint_id).model_copy(update=changes))
+
+    db.insert_enrichment(conn, make_enrichment("a").model_copy(update={"latency_ms": 2000}))
+    db.insert_enrichment(conn, make_enrichment("b", input_tokens=0).model_copy(update={"latency_ms": 5}))
+
+    stats = db.pipeline_stats(conn)
+
+    assert (stats["complaints"], stats["classified"], stats["enriched"]) == (3, 3, 2)
+    assert (stats["needs_review"], stats["reviewed"]) == (1, 1)
+    assert stats["llm_calls_today"] == 1
+    assert stats["llm_cost_today_usd"] == pytest.approx(0.00006)
+    assert stats["median_classification_ms"] == 200
+    # The reused answer took no LLM time, so only the LLM call counts towards the median
+    assert stats["median_enrichment_ms"] == 2000
+
+
+def test_pipeline_stats_with_nothing_saved(conn):
+    stats = db.pipeline_stats(conn)
+
+    assert (stats["complaints"], stats["classified"], stats["llm_cost_total_usd"]) == (0, 0, 0)
+    assert stats["median_classification_ms"] is None
