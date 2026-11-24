@@ -527,7 +527,7 @@
   {
     "narrative": "Statement of Fact : Violation of Regulation E and UCC 4A-207 1. Initial Transaction : On XXXX XX/XX/year> at XXXX, I initiated a remittance transfer of XXXX to my Wise US account. At XXXX, Wise issued a formal receipt confirming the recipient as XXXX XXXX XXXX XXXXImmediate Error Notification : At XXXX ( XXXX minutes after receipt and XXXX minutes after initiation ), I called Wise to report a potential error and request a cancellation. This call falls within a reasonable timeframe for error notification under 12 CFR 1005.33. 3.Deceptive Information : The Wise representative falsely confirmed all details were 'correct ' and instructed me to 'wait. ' This deceptive advice prevented me from exercising my XXXXinute cancellation right and delayed any immediate recall. 4. Name-to-Account Mismatch : Wise processed the deposit into an account belonging to XXXX XXXX ' despite the XXXX XXXX XXXX XXXX. ' Under UCC 4A-207, a bank is liable if it has actual knowledge of a mismatch between the name and account number ; my XXXX call provided that notice. XXXX. Failure to Reverse : Wise failed to initiate a XXXX reversal within the XXXX window for ACH transfers, even after I called again on XX/XX/XXXX and XXXXVerified Mismatch : My subsequent {$1.00} test transfer ( attached ) proves the account belongs to a stranger. I request a full refund of XXXX due to Wise 's failure to provide accurate information and their negligence in misdirecting funds.",
     "company": "TransferWise Ltd",
-    "state": "",
+    "state": null,
     "product": "Money transfer, virtual currency, or money service",
     "issue": "Other transaction problem"
   },

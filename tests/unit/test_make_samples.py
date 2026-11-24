@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from scripts.make_samples import MAX_CHARS, MIN_CHARS, pick_samples
@@ -16,6 +17,7 @@ def complaints(count: int, chars: int = 500) -> pd.DataFrame:
             "state": [None] * count,
             "product": ["Credit card"] * count,
             "issue": ["Fees or interest"] * count,
+            "tags": [np.array([])] * count,
         }
     )
 

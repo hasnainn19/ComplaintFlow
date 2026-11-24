@@ -25,6 +25,9 @@ MIN_CHARS = 300
 MAX_CHARS = 1500
 SEED = 42
 
+# What each sample keeps: what the API submits, and the true labels to check the result against
+COLUMNS = ["narrative", "company", "state", "product", "issue"]
+
 
 def pick_samples(
     test: pd.DataFrame, exclude_ids: set[str], count: int = SAMPLE_COUNT, seed: int = SEED
@@ -38,21 +41,13 @@ def pick_samples(
     ]
 
     chosen = eligible.sample(n=min(count, len(eligible)), random_state=seed).sort_values("complaint_id")
+    chosen = chosen[COLUMNS]
 
     # Missing values come back from parquet as NaN, which JSON cannot hold, and some
     # states are blank; both are saved as null
     chosen = chosen.astype(object).where(chosen.notna() & (chosen != ""), None)
 
-    return [
-        {
-            "narrative": row["narrative"],
-            "company": row["company"],
-            "state": row["state"],
-            "product": row["product"],
-            "issue": row["issue"],
-        }
-        for row in chosen.to_dict("records")
-    ]
+    return chosen.to_dict("records")
 
 
 def main() -> None:
