@@ -56,3 +56,12 @@ def test_the_same_seed_picks_the_same_complaints():
     test["narrative"] = [f"{i:03d}" + "x" * 400 for i in range(100)]
 
     assert pick_samples(test, set(), count=5, seed=1) == pick_samples(test, set(), count=5, seed=1)
+
+
+def test_blank_and_missing_values_become_null():
+    test = complaints(2)
+    test["state"] = ["", float("nan")]
+
+    samples = pick_samples(test, exclude_ids=set(), count=10)
+
+    assert [sample["state"] for sample in samples] == [None, None]

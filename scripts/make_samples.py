@@ -39,8 +39,9 @@ def pick_samples(
 
     chosen = eligible.sample(n=min(count, len(eligible)), random_state=seed).sort_values("complaint_id")
 
-    # Empty cells come back from parquet as NaN, which JSON cannot hold
-    chosen = chosen.astype(object).where(chosen.notna(), None)
+    # Missing values come back from parquet as NaN, which JSON cannot hold, and some
+    # states are blank; both are saved as null
+    chosen = chosen.astype(object).where(chosen.notna() & (chosen != ""), None)
 
     return [
         {
