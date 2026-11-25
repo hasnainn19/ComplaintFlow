@@ -4,7 +4,7 @@ The website for [ComplaintFlow](../README.md): a live view of the pipeline, a pa
 
 ## Running it
 
-Needs Node.js 20.9 or newer (`.nvmrc` pins the version CI uses).
+Needs Node.js 22 or newer (`.nvmrc` pins the version CI uses).
 
 ```
 cp .env.example .env.local
@@ -33,5 +33,6 @@ It writes the API's schema to `openapi.json`, then generates the types from it. 
 | `npm run start` | Serves the production build |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | Generates the route types, then runs the TypeScript compiler |
+| `npm test` | Runs the unit tests once with Vitest (`npm run test:watch` reruns them on every change) |
 | `npm run api:types` | Generates the API types from `openapi.json` |
 | `npm run api:update` | Writes `openapi.json` from the backend, then generates the types |

@@ -8,6 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "api:types": "openapi-typescript openapi.json -o src/lib/api-schema.d.ts",
     "api:update": "cd .. && uv run python -m scripts.export_openapi && cd web && npm run api:types"
   },
