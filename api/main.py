@@ -13,7 +13,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.live import EventHub, EventRelay
+from api.live import EventHub, EventRelay, add_live_event_schemas
 from api.routes import auth, complaints, health, review, stats, stream
 from pipeline.config import get_settings
 from pipeline.kafka import make_producer
@@ -55,3 +55,18 @@ app.include_router(stats.router)
 app.include_router(auth.router)
 app.include_router(review.router)
 app.include_router(stream.router)
+
+
+generate_openapi = app.openapi
+
+
+def openapi() -> dict:
+    """The schema FastAPI generates, with the live event models added. Built once, then reused."""
+
+    if app.openapi_schema is None:
+        app.openapi_schema = add_live_event_schemas(generate_openapi())
+
+    return app.openapi_schema
+
+
+app.openapi = openapi

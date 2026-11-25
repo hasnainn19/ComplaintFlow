@@ -1287,6 +1287,81 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "ClassificationOut": {
+        "description": "The classifier's answer (classified, or sent to review), or a reviewer's decision.",
+        "properties": {
+          "complaint_id": {
+            "title": "Complaint Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "done",
+              "needs_review"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/ResultOut"
+          }
+        },
+        "required": [
+          "complaint_id",
+          "status",
+          "result"
+        ],
+        "title": "ClassificationOut",
+        "type": "object"
+      },
+      "EnrichedOut": {
+        "description": "The LLM's summary and urgency have been saved.",
+        "properties": {
+          "complaint_id": {
+            "title": "Complaint Id",
+            "type": "string"
+          },
+          "enrichment": {
+            "$ref": "#/components/schemas/EnrichmentOut"
+          }
+        },
+        "required": [
+          "complaint_id",
+          "enrichment"
+        ],
+        "title": "EnrichedOut",
+        "type": "object"
+      },
+      "ReceivedOut": {
+        "description": "A complaint has entered the pipeline.",
+        "properties": {
+          "complaint_id": {
+            "title": "Complaint Id",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "narrative_preview": {
+            "title": "Narrative Preview",
+            "type": "string"
+          },
+          "received_at": {
+            "format": "date-time",
+            "title": "Received At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "complaint_id",
+          "source",
+          "narrative_preview",
+          "received_at"
+        ],
+        "title": "ReceivedOut",
+        "type": "object"
       }
     },
     "securitySchemes": {

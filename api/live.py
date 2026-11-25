@@ -12,6 +12,7 @@ from uuid import uuid4
 
 from confluent_kafka import Consumer
 from pydantic import BaseModel, ValidationError
+from pydantic.json_schema import models_json_schema
 
 from api.models import (
     NARRATIVE_PREVIEW_CHARS,
@@ -55,6 +56,22 @@ class EnrichedOut(BaseModel):
 
     complaint_id: str
     enrichment: EnrichmentOut
+
+
+def add_live_event_schemas(schema: dict) -> dict:
+    """Add the event models to an OpenAPI schema, so the site's generated types include them.
+
+    FastAPI describes /stream only as a stream of events, since each event is sent as a
+    ServerSentEvent, so the models its data takes are added here by hand.
+    """
+
+    models = [(model, "serialization") for model in (ReceivedOut, ClassificationOut, EnrichedOut)]
+    _, definitions = models_json_schema(models, ref_template="#/components/schemas/{model}")
+
+    for name, definition in definitions["$defs"].items():
+        schema["components"]["schemas"].setdefault(name, definition)
+
+    return schema
 
 
 @dataclass(frozen=True)

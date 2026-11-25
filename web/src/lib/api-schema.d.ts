@@ -560,6 +560,46 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /**
+         * ClassificationOut
+         * @description The classifier's answer (classified, or sent to review), or a reviewer's decision.
+         */
+        ClassificationOut: {
+            /** Complaint Id */
+            complaint_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "done" | "needs_review";
+            result: components["schemas"]["ResultOut"];
+        };
+        /**
+         * EnrichedOut
+         * @description The LLM's summary and urgency have been saved.
+         */
+        EnrichedOut: {
+            /** Complaint Id */
+            complaint_id: string;
+            enrichment: components["schemas"]["EnrichmentOut"];
+        };
+        /**
+         * ReceivedOut
+         * @description A complaint has entered the pipeline.
+         */
+        ReceivedOut: {
+            /** Complaint Id */
+            complaint_id: string;
+            /** Source */
+            source: string;
+            /** Narrative Preview */
+            narrative_preview: string;
+            /**
+             * Received At
+             * Format: date-time
+             */
+            received_at: string;
+        };
     };
     responses: never;
     parameters: never;

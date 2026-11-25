@@ -1,9 +1,10 @@
-"""Unit tests for how the app is set up: which sites may call it."""
+"""Unit tests for how the app is set up: which sites may call it, and what its schema describes."""
 
 from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
+from api import main
 from pipeline.config import get_settings
 
 
@@ -34,3 +35,10 @@ def test_other_sites_may_not_call_the_api(make_app):
 
     assert "access-control-allow-origin" not in response.headers
 
+
+
+def test_the_schema_describes_each_live_event():
+    schemas = main.app.openapi()["components"]["schemas"]
+
+    assert {"ReceivedOut", "ClassificationOut", "EnrichedOut"} <= schemas.keys()
+    assert schemas["ClassificationOut"]["properties"]["result"] == {"$ref": "#/components/schemas/ResultOut"}
