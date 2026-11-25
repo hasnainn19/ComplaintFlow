@@ -3,11 +3,13 @@
 import { useEffect, useState } from "react";
 
 import { api, API_BASE_URL, type ReviewQueue } from "./api";
+import { type Connection, connectionAfterError } from "./connection";
 import { PAGE_SIZE } from "./review";
 
 /** One page of the review queue, reloaded whenever a complaint joins the queue or leaves it. */
 export function useReviewQueue(initial: ReviewQueue, offset: number) {
   const [queue, setQueue] = useState(initial);
+  const [connection, setConnection] = useState<Connection>("connecting");
 
   useEffect(() => {
     const reload = async () => {
@@ -24,7 +26,11 @@ export function useReviewQueue(initial: ReviewQueue, offset: number) {
     };
 
     const source = new EventSource(`${API_BASE_URL}/stream`);
-    source.onopen = reload;
+    source.onopen = () => {
+      setConnection("live");
+      reload();
+    };
+    source.onerror = () => setConnection(connectionAfterError(source));
     source.addEventListener("review", reload);
     source.addEventListener("reviewed", reload);
 
@@ -38,5 +44,5 @@ export function useReviewQueue(initial: ReviewQueue, offset: number) {
       total: Math.max(0, current.total - 1),
     }));
 
-  return { ...queue, remove };
+  return { ...queue, connection, remove };
 }

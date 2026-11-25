@@ -3,9 +3,8 @@
 import { useEffect, useEffectEvent, useReducer, useState } from "react";
 
 import { api, API_BASE_URL, type RecentComplaint } from "./api";
+import { type Connection, connectionAfterError } from "./connection";
 import { initialLiveState, LIVE_EVENT_NAMES, type LiveEvent, liveReducer } from "./live";
-
-export type Connection = "connecting" | "live" | "reconnecting" | "offline";
 
 /**
  * The newest complaints, kept up to date from GET /stream, and the state of that connection.
@@ -41,10 +40,7 @@ export function useLiveComplaints(initial: RecentComplaint[], onEvent?: (event: 
       reload();
     };
 
-    // The browser reconnects by itself unless the API refused the stream outright
-    source.onerror = () => {
-      setConnection(source.readyState === EventSource.CLOSED ? "offline" : "reconnecting");
-    };
+    source.onerror = () => setConnection(connectionAfterError(source));
 
     for (const name of LIVE_EVENT_NAMES) {
       source.addEventListener(name, (message) => {

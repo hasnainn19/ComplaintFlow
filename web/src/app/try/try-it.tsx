@@ -8,18 +8,26 @@ import { useFollowedComplaint } from "@/lib/use-followed-complaint";
 
 const EMPTY: Values = { narrative: "", company: "", state: "" };
 
-async function send(_previous: Outcome | null, form: FormData): Promise<Outcome> {
+type TryState = {
+  outcome: Outcome | null;
+  /** The last complaint sent, still followed when a later attempt fails. */
+  followed: string | null;
+};
+
+async function send(previous: TryState, form: FormData): Promise<TryState> {
   const values: Values = {
     narrative: String(form.get("narrative") ?? ""),
     company: String(form.get("company") ?? ""),
     state: String(form.get("state") ?? ""),
   };
 
-  return submit(form.get("intent") === "sample" ? "sample" : "write", values);
+  const outcome = await submit(form.get("intent") === "sample" ? "sample" : "write", values);
+
+  return { outcome, followed: outcome.kind === "sent" ? outcome.complaintId : previous.followed };
 }
 
 export function TryIt() {
-  const [outcome, action, pending] = useActionState(send, null);
+  const [{ outcome, followed }, action, pending] = useActionState(send, { outcome: null, followed: null });
 
   // React clears a form after its action runs; refilling it keeps the visitor's text when something went wrong
   const values = outcome && outcome.kind !== "sent" ? outcome.values : EMPTY;
@@ -43,7 +51,7 @@ export function TryIt() {
             placeholder="Describe what happened with a bank, lender, card or debt collector."
             aria-invalid={Boolean(errors.narrative)}
             aria-describedby={errors.narrative ? "narrative-error" : undefined}
-            className="mt-1 w-full rounded-lg border border-foreground/20 bg-background p-3 text-sm"
+            className="mt-1 w-full rounded-lg border border-foreground/20 aria-invalid:border-[#d03b3b] bg-background p-3 text-sm"
           />
           {errors.narrative && (
             <p id="narrative-error" className="mt-1 text-sm text-[#d03b3b]">
@@ -68,7 +76,7 @@ export function TryIt() {
               defaultValue={values.company}
               aria-invalid={Boolean(errors.company)}
               aria-describedby={errors.company ? "company-error" : undefined}
-              className="mt-1 w-full rounded-lg border border-foreground/20 bg-background p-2 text-sm"
+              className="mt-1 w-full rounded-lg border border-foreground/20 aria-invalid:border-[#d03b3b] bg-background p-2 text-sm"
             />
             {errors.company && (
               <p id="company-error" className="mt-1 text-sm text-[#d03b3b]">
@@ -90,7 +98,7 @@ export function TryIt() {
               defaultValue={values.state}
               aria-invalid={Boolean(errors.state)}
               aria-describedby={errors.state ? "state-error" : undefined}
-              className="mt-1 w-full rounded-lg border border-foreground/20 bg-background p-2 text-sm uppercase"
+              className="mt-1 w-full rounded-lg border border-foreground/20 aria-invalid:border-[#d03b3b] bg-background p-2 text-sm uppercase"
             />
             {errors.state && (
               <p id="state-error" className="mt-1 text-sm text-[#d03b3b]">
@@ -128,8 +136,8 @@ export function TryIt() {
       </form>
 
       <div aria-live="polite">
-        {outcome?.kind === "sent" ? (
-          <Followed key={outcome.complaintId} complaintId={outcome.complaintId} />
+        {followed ? (
+          <Followed key={followed} complaintId={followed} />
         ) : (
           <p className="rounded-xl bg-foreground/[0.03] p-6 text-sm text-foreground/60">
             Once you send a complaint, it appears here and updates as it is classified and summarised, usually

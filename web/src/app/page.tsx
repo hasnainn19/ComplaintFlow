@@ -17,7 +17,7 @@ export default function LivePage() {
       </p>
 
       <div className="mt-8">
-        <Unavailable what="The newest complaints">
+        <Unavailable message="The live pipeline is currently unavailable.">
           <Suspense fallback={<Skeleton className="h-96" />}>
             <Feed />
           </Suspense>

@@ -23,7 +23,7 @@ export default function ReviewPage({ searchParams }: PageProps<"/review">) {
       </p>
 
       <div className="mt-8">
-        <Unavailable what="The review queue and its choices">
+        <Unavailable message="The review queue is currently unavailable.">
           <Suspense fallback={<Skeleton className="h-96" />}>
             <Queue searchParams={searchParams} />
           </Suspense>

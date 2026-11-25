@@ -4,6 +4,7 @@ import { AnimatePresence, MotionConfig } from "motion/react";
 import Link from "next/link";
 import { useState } from "react";
 
+import { ConnectionStatus } from "@/components/connection-status";
 import type { LabelOption, ReviewQueue } from "@/lib/api";
 import { formatCount } from "@/lib/format";
 import { type DecisionOutcome, PAGE_SIZE } from "@/lib/review";
@@ -34,7 +35,7 @@ type Props = {
 
 export function ReviewBoard({ page, initial, labels }: Props) {
   const session = useSession();
-  const { items, total, remove } = useReviewQueue(initial, (page - 1) * PAGE_SIZE);
+  const { items, total, connection, remove } = useReviewQueue(initial, (page - 1) * PAGE_SIZE);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const [notice, setNotice] = useState("");
 
@@ -65,7 +66,15 @@ export function ReviewBoard({ page, initial, labels }: Props) {
         <SignInForm />
       )}
 
-      <p role="status" className="mt-4 min-h-5 text-sm text-foreground/70">
+      <div className="mt-4">
+        <ConnectionStatus
+          connection={connection}
+          // While disconnected the queue shown may be out of date and decisions cannot be saved
+          detail={connection === "reconnecting" || connection === "offline" ? "the queue may be out of date" : undefined}
+        />
+      </div>
+
+      <p role="status" className="mt-2 min-h-5 text-sm text-foreground/70">
         {notice}
       </p>
 
@@ -75,10 +84,10 @@ export function ReviewBoard({ page, initial, labels }: Props) {
           : `${formatCount(total)} ${total === 1 ? "complaint is" : "complaints are"} waiting, oldest first.`}
       </p>
 
-      {/* Deciding the last complaints on a late page can leave it empty while others still wait */}
+      {/* An old link, or deciding the last complaints on a late page, can leave a page empty */}
       {items.length === 0 && total > 0 && (
         <p className="mt-4 text-sm">
-          Nothing left on this page.{" "}
+          {page > pages ? `There is no page ${page}; the queue has ${pages}.` : "Nothing left on this page."}{" "}
           <Link href={`/review?page=${pages}`} className="underline underline-offset-2">
             Go to page {pages}
           </Link>
@@ -93,7 +102,7 @@ export function ReviewBoard({ page, initial, labels }: Props) {
         </AnimatePresence>
       </ul>
 
-      {pages > 1 && <Pagination page={page} pages={pages} />}
+      {pages > 1 && page <= pages && <Pagination page={page} pages={pages} />}
     </MotionConfig>
   );
 }

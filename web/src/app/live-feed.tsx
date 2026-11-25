@@ -4,10 +4,11 @@ import { AnimatePresence, LayoutGroup, MotionConfig } from "motion/react";
 import Link from "next/link";
 import { useState } from "react";
 
+import { ConnectionStatus } from "@/components/connection-status";
 import type { RecentComplaint, Stats } from "@/lib/api";
 import { formatCount } from "@/lib/format";
 import { type LiveEvent, type Stage, STAGES, stageOf } from "@/lib/live";
-import { type Connection, useLiveComplaints } from "@/lib/use-live-complaints";
+import { useLiveComplaints } from "@/lib/use-live-complaints";
 import { useStats } from "@/lib/use-stats";
 
 import { ComplaintCard } from "./complaint-card";
@@ -24,13 +25,6 @@ const STAGE_LABELS: Record<Stage, string> = {
 
 // Keeps each column short; its heading counts every complaint at that stage
 const CARDS_PER_COLUMN = 6;
-
-const CONNECTION_STYLES: Record<Connection, { label: string; dot: string }> = {
-  connecting: { label: "Connecting", dot: "bg-foreground/30" },
-  live: { label: "Live", dot: "bg-[#0ca30c] animate-pulse" },
-  reconnecting: { label: "Reconnecting", dot: "bg-[#fab219]" },
-  offline: { label: "Offline", dot: "bg-[#d03b3b]" },
-};
 
 function totals(stats: Stats) {
   return [
@@ -76,10 +70,7 @@ export function LiveFeed({ initial, initialStats }: Props) {
     // Animations are skipped for visitors who ask their system for reduced motion
     <MotionConfig reducedMotion="user">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <p role="status" className="flex items-center gap-2 text-foreground/70">
-          <span aria-hidden className={`size-2 rounded-full ${CONNECTION_STYLES[connection].dot}`} />
-          {CONNECTION_STYLES[connection].label}
-        </p>
+        <ConnectionStatus connection={connection} />
         <p className="text-xs text-foreground/60">
           Totals cover the whole pipeline; each column shows its {CARDS_PER_COLUMN} most recently active
           complaints.

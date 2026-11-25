@@ -36,7 +36,7 @@ export default function ResultsPage() {
         </p>
 
         <div className="mt-4">
-          <Unavailable what="The evaluation results">
+          <Unavailable message="The evaluation results are currently unavailable.">
             <Suspense fallback={<Skeleton className="h-64" />}>
               <Approaches />
             </Suspense>
@@ -54,7 +54,7 @@ export default function ResultsPage() {
         </p>
 
         <div className="mt-4">
-          <Unavailable what="The threshold results">
+          <Unavailable message="The threshold results are currently unavailable.">
             <Suspense fallback={<Skeleton className="h-[340px]" />}>
               <Threshold />
             </Suspense>
@@ -72,7 +72,7 @@ export default function ResultsPage() {
         </p>
 
         <div className="mt-4">
-          <Unavailable what="The pipeline totals">
+          <Unavailable message="The pipeline totals are currently unavailable.">
             <Suspense fallback={<Skeleton className="h-52" />}>
               <Totals />
             </Suspense>

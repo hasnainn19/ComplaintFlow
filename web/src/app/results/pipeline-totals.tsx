@@ -13,7 +13,11 @@ function tiles(stats: Stats): Tile[] {
     { label: "Classified", value: formatCount(stats.classified) },
     { label: "Waiting for review", value: formatCount(stats.needs_review) },
     { label: "Reviewed by a person", value: formatCount(stats.reviewed) },
-    { label: "Summarised by the LLM", value: formatCount(stats.enriched) },
+    {
+      label: "Summarised",
+      value: formatCount(stats.enriched),
+      detail: "Repeated text reuses its earlier summary",
+    },
     {
       label: "LLM calls today",
       value: `${formatCount(stats.llm_calls_today)} / ${formatCount(stats.llm_daily_cap)}`,
@@ -27,7 +31,7 @@ function tiles(stats: Stats): Tile[] {
     {
       label: "Median time to summarise",
       value: formatDuration(stats.median_enrichment_ms),
-      detail: "Last 24 hours, from arrival to saved summary",
+      detail: "Last 24 hours, including reused summaries",
     },
   ];
 }
