@@ -21,7 +21,7 @@ function noticeFor(outcome: DecisionOutcome): string {
     case "gone":
       return "Someone else decided that complaint first.";
     case "signed-out":
-      return "Your sign-in has expired. Sign in again to carry on.";
+      return "Your sign-in is no longer valid. Sign in again to carry on.";
     case "unavailable":
       return "";
   }
@@ -37,7 +37,7 @@ export function ReviewBoard({ page, initial, labels }: Props) {
   const session = useSession();
   const { items, total, connection, remove } = useReviewQueue(initial, (page - 1) * PAGE_SIZE);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<{ text: string; signedOut: boolean } | null>(null);
 
   const decided = (complaintId: string, outcome: DecisionOutcome) => {
     if (outcome.kind === "signed-out") {
@@ -46,7 +46,7 @@ export function ReviewBoard({ page, initial, labels }: Props) {
       remove(complaintId);
     }
 
-    setNotice(noticeFor(outcome));
+    setNotice({ text: noticeFor(outcome), signedOut: outcome.kind === "signed-out" });
   };
 
   return (
@@ -75,7 +75,8 @@ export function ReviewBoard({ page, initial, labels }: Props) {
       </div>
 
       <p role="status" className="mt-2 min-h-5 text-sm text-foreground/70">
-        {notice}
+        {/* Asking the reviewer to sign in again no longer applies once they have */}
+        {notice && !(notice.signedOut && session) && notice.text}
       </p>
 
       <p className="mt-2 text-sm text-foreground/60">
