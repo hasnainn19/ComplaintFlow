@@ -2,13 +2,14 @@
 
 import { AnimatePresence, LayoutGroup, MotionConfig } from "motion/react";
 import Link from "next/link";
-import { useState } from "react";
+import { type CSSProperties, useState } from "react";
 
 import { ConnectionStatus } from "@/components/connection-status";
 import type { RecentComplaint, Stats } from "@/lib/api";
 import { formatCount } from "@/lib/format";
 import { type LiveEvent, type Stage, STAGES, stageOf } from "@/lib/live";
 import { useLiveComplaints } from "@/lib/use-live-complaints";
+import { useSnapPager } from "@/lib/use-snap-pager";
 import { useStats } from "@/lib/use-stats";
 
 import { ComplaintCard } from "./complaint-card";
@@ -58,6 +59,7 @@ export function LiveFeed({ initial, initialStats }: Props) {
   };
 
   const { complaints, connection } = useLiveComplaints(initial, showEvent);
+  const { scrollerRef, active, height, show } = useSnapPager();
 
   const [openId, setOpenId] = useState<string | null>(null);
   const open = complaints.find((complaint) => complaint.complaint_id === openId);
@@ -91,14 +93,37 @@ export function LiveFeed({ initial, initialStats }: Props) {
         ))}
       </dl>
 
+      {/* Narrower screens show one stage at a time and swipe between them */}
+      <div className="mt-4 flex justify-center gap-1 lg:hidden">
+        {STAGES.map((stage, index) => (
+          <button
+            key={stage}
+            type="button"
+            aria-label={`Show ${STAGE_LABELS[stage]}`}
+            aria-current={index === active ? "true" : undefined}
+            onClick={() => show(index)}
+            className="flex size-6 items-center justify-center"
+          >
+            <span
+              aria-hidden
+              className={`h-1.5 rounded-full transition-all ${index === active ? "w-4 bg-foreground/70" : "w-1.5 bg-foreground/25"}`}
+            />
+          </button>
+        ))}
+      </div>
+
       <LayoutGroup>
-        {/* Narrower screens swipe through the columns; the next one peeks in to show there is more */}
-        <div className="mt-4 flex snap-x snap-mandatory items-start gap-4 overflow-x-auto pb-2 lg:grid lg:grid-cols-5 lg:overflow-visible">
+        {/* As tall as the stage being shown, so a short stage leaves no gap below it */}
+        <div
+          ref={scrollerRef}
+          style={{ "--page-height": height ? `${height}px` : "auto" } as CSSProperties}
+          className="mt-2 flex h-(--page-height) snap-x snap-mandatory items-start gap-4 overflow-x-auto overflow-y-hidden transition-[height] duration-200 [scrollbar-width:none] motion-safe:scroll-smooth motion-reduce:transition-none lg:mt-4 lg:grid lg:h-auto lg:grid-cols-5 lg:overflow-visible"
+        >
           {STAGES.map((stage) => (
             <section
               key={stage}
               aria-labelledby={`stage-${stage}`}
-              className="w-[85%] shrink-0 snap-start rounded-xl bg-foreground/[0.03] p-3 sm:w-[45%] lg:w-auto"
+              className="w-full shrink-0 snap-start snap-always rounded-xl bg-foreground/[0.03] p-3 lg:w-auto"
             >
               <h2 id={`stage-${stage}`} className="flex items-baseline justify-between text-sm font-medium">
                 {STAGE_LABELS[stage]}
