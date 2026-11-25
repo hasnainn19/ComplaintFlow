@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import type { RecentComplaint } from "./api";
-import { initialLiveState, type LiveEvent, liveReducer, type LiveState } from "./live";
+import { initialLiveState, type LiveEvent, liveReducer, type LiveState, stageOf } from "./live";
 
 const RESULT = {
   product: "Credit card",
@@ -121,5 +121,27 @@ describe("liveReducer", () => {
     expect(byId.a.status).toBe("done");
     expect(byId.a.enrichment?.urgency).toBe("medium");
     expect(byId.b).toBeDefined();
+  });
+});
+
+describe("stageOf", () => {
+  const at = "2026-11-24T08:00:00Z";
+
+  test("follows the complaint through each step", () => {
+    expect(stageOf(stored("a", at))).toBe("received");
+    expect(stageOf(stored("a", at, { status: "done", result: RESULT }))).toBe("classified");
+    expect(stageOf(stored("a", at, { status: "done", result: RESULT, enrichment: ENRICHMENT }))).toBe("summarised");
+  });
+
+  test("a complaint sent to review stays there until a person decides", () => {
+    const waiting = stored("a", at, { status: "needs_review", result: RESULT, enrichment: ENRICHMENT });
+    const decided = stored("a", at, { status: "done", result: { ...RESULT, decided_by: "human" } });
+
+    expect(stageOf(waiting)).toBe("review");
+    expect(stageOf(decided)).toBe("reviewed");
+  });
+
+  test("a summary saved before the classification leaves the complaint received", () => {
+    expect(stageOf(stored("a", at, { enrichment: ENRICHMENT }))).toBe("received");
   });
 });

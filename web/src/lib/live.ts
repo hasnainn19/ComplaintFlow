@@ -8,6 +8,28 @@ export type LiveEvent =
 
 export const LIVE_EVENT_NAMES = ["received", "classified", "review", "enriched", "reviewed"] as const;
 
+/** Where a complaint is on its way through the pipeline, one column each on the Live page. */
+export type Stage = "received" | "classified" | "summarised" | "review" | "reviewed";
+
+export const STAGES: Stage[] = ["received", "classified", "summarised", "review", "reviewed"];
+
+export function stageOf(complaint: RecentComplaint): Stage {
+  if (complaint.result?.decided_by === "human") {
+    return "reviewed";
+  }
+
+  if (complaint.status === "needs_review") {
+    return "review";
+  }
+
+  if (complaint.status === "done") {
+    return complaint.enrichment ? "summarised" : "classified";
+  }
+
+  // A summary can be saved before the classification; the complaint is still waiting for it
+  return "received";
+}
+
 type Progress = Partial<Pick<RecentComplaint, "status" | "result" | "enrichment">>;
 
 export type LiveState = {
