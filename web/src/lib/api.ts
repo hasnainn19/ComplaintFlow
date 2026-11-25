@@ -9,6 +9,8 @@ if (!baseUrl) {
   throw new Error("NEXT_PUBLIC_API_BASE_URL is not set");
 }
 
+export const API_BASE_URL = baseUrl;
+
 export const api = createClient<paths>({ baseUrl });
 
 type Schemas = components["schemas"];
@@ -20,6 +22,10 @@ export type ThresholdRow = Schemas["ThresholdRowOut"];
 
 export type RecentComplaint = Schemas["RecentComplaintOut"];
 export type Complaint = Schemas["ComplaintOut"];
+
+export type Received = Schemas["ReceivedOut"];
+export type Classification = Schemas["ClassificationOut"];
+export type Enriched = Schemas["EnrichedOut"];
 
 export type ReviewItem = Schemas["ReviewItemOut"];
 export type LabelOption = Schemas["LabelOptionOut"];

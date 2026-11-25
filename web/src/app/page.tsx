@@ -1,3 +1,12 @@
+import { connection } from "next/server";
+import { Suspense } from "react";
+
+import { Skeleton } from "@/components/skeleton";
+import { Unavailable } from "@/components/unavailable";
+import { getRecentComplaints } from "@/lib/data";
+
+import { LiveFeed } from "./live-feed";
+
 export default function LivePage() {
   return (
     <section>
@@ -6,6 +15,21 @@ export default function LivePage() {
         Complaints moving through the pipeline as they arrive: classified, summarised, and sent to a
         person when the classifier is unsure.
       </p>
+
+      <div className="mt-8">
+        <Unavailable what="The newest complaints">
+          <Suspense fallback={<Skeleton className="h-96" />}>
+            <Feed />
+          </Suspense>
+        </Unavailable>
+      </div>
     </section>
   );
+}
+
+// Waits for a request before calling the API, so building the site never needs the API
+async function Feed() {
+  await connection();
+
+  return <LiveFeed initial={await getRecentComplaints()} />;
 }
