@@ -2,12 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { ComplaintDetails } from "@/components/complaint-details";
 import { api, type Complaint } from "@/lib/api";
-import { formatDuration, formatPercent } from "@/lib/format";
-import { SOURCE_LABELS, URGENCY_STYLES } from "@/lib/labels";
-import { timelineSteps } from "@/lib/timeline";
-
-const time = new Intl.DateTimeFormat(undefined, { timeStyle: "medium" });
 
 type Props = {
   complaintId: string;
@@ -73,91 +69,9 @@ export function ComplaintPanel({ complaintId, progress, onClose }: Props) {
           {loaded && "failed" in loaded && (
             <p className="text-foreground/60">This complaint could not be loaded. Try again in a moment.</p>
           )}
-          {loaded && "complaint" in loaded && <Details complaint={loaded.complaint} />}
+          {loaded && "complaint" in loaded && <ComplaintDetails complaint={loaded.complaint} />}
         </div>
       </div>
     </dialog>
-  );
-}
-
-function Details({ complaint }: { complaint: Complaint }) {
-  const { result, enrichment } = complaint;
-
-  return (
-    <div className="space-y-6">
-      <section>
-        <p className="text-xs text-foreground/60">
-          {[SOURCE_LABELS[complaint.source] ?? complaint.source, complaint.company, complaint.state]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-        <p className="mt-2 whitespace-pre-line leading-relaxed">{complaint.narrative}</p>
-      </section>
-
-      <section aria-labelledby="classification-heading">
-        <h3 id="classification-heading" className="font-medium">
-          Classification
-        </h3>
-        {result ? (
-          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-            <dt className="text-foreground/60">Product</dt>
-            <dd>{result.product}</dd>
-            <dt className="text-foreground/60">Issue</dt>
-            <dd>{result.issue}</dd>
-            <dt className="text-foreground/60">Confidence</dt>
-            <dd>{formatPercent(result.confidence)}</dd>
-            <dt className="text-foreground/60">Decided by</dt>
-            <dd>
-              {result.decided_by === "human"
-                ? "A person"
-                : complaint.status === "needs_review"
-                  ? "Waiting for a person (the classifier was unsure)"
-                  : "The classifier"}
-            </dd>
-          </dl>
-        ) : (
-          <p className="mt-2 text-foreground/60">Not classified yet.</p>
-        )}
-      </section>
-
-      <section aria-labelledby="summary-heading">
-        <h3 id="summary-heading" className="font-medium">
-          Summary
-        </h3>
-        {enrichment ? (
-          <>
-            <p className="mt-2">{enrichment.summary}</p>
-            <p className="mt-3 flex items-center gap-1.5 text-xs font-medium">
-              <span aria-hidden className={`size-2 rounded-full ${URGENCY_STYLES[enrichment.urgency].dot}`} />
-              {URGENCY_STYLES[enrichment.urgency].label}
-            </p>
-            <p className="mt-1 text-foreground/70">{enrichment.urgency_reason}</p>
-          </>
-        ) : (
-          <p className="mt-2 text-foreground/60">No summary yet.</p>
-        )}
-      </section>
-
-      <section aria-labelledby="timeline-heading">
-        <h3 id="timeline-heading" className="font-medium">
-          Timeline
-        </h3>
-        <ol className="mt-2 space-y-2 border-l border-foreground/15 pl-4">
-          {timelineSteps(complaint).map((step) => (
-            <li key={step.label} className={step.at ? undefined : "text-foreground/50"}>
-              <span className="font-medium">{step.label}</span>{" "}
-              {step.at === null ? (
-                "waiting"
-              ) : (
-                <span className="text-foreground/70">
-                  at {time.format(new Date(step.at))}
-                  {step.afterArrivalMs ? `, ${formatDuration(step.afterArrivalMs)} after arrival` : ""}
-                </span>
-              )}
-            </li>
-          ))}
-        </ol>
-      </section>
-    </div>
   );
 }
