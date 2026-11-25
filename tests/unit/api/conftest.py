@@ -80,7 +80,10 @@ def make_app(monkeypatch):
         monkeypatch.setattr(complaints, "get_enrichment", lambda conn, cid: app.enrichments.get(cid))
         monkeypatch.setattr(complaints, "recent_complaints", lambda conn, limit: app.recent[:limit])
         monkeypatch.setattr(stats, "pipeline_stats", lambda conn: app.stats)
-        monkeypatch.setattr(review, "review_queue", lambda conn, limit: app.queue[:limit])
+        monkeypatch.setattr(
+            review, "review_queue", lambda conn, limit, offset: app.queue[offset : offset + limit]
+        )
+        monkeypatch.setattr(review, "review_queue_size", lambda conn: len(app.queue))
         monkeypatch.setattr(review, "get_result", lambda conn, cid: app.results.get(cid))
         monkeypatch.setattr(review, "allowed_pairs", lambda: PAIRS)
 

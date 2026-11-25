@@ -221,6 +221,8 @@ def test_review_queue_has_undecided_complaints_oldest_first(conn):
     assert (oldest.result.status, oldest.enrichment) == ("needs_review", None)
     assert newer.enrichment.summary[:12] == "The customer"
     assert len(db.review_queue(conn, limit=1)) == 1
+    assert [view.complaint["complaint_id"] for view in db.review_queue(conn, limit=10, offset=1)] == ["a"]
+    assert db.review_queue_size(conn) == 2
 
 
 def waiting_for_review(conn, complaint_id: str = "8123456") -> None:

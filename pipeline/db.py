@@ -76,7 +76,7 @@ REVIEW_QUEUE = """
     LEFT JOIN enrichments e USING (complaint_id)
     WHERE r.status = 'needs_review'
     ORDER BY r.created_at, c.complaint_id
-    LIMIT %s
+    LIMIT %(limit)s OFFSET %(offset)s
 """
 
 # Today means since midnight UTC, the same day the daily LLM cap counts. The medians cover
@@ -307,10 +307,14 @@ def recent_complaints(conn: psycopg.Connection, limit: int) -> list[ComplaintVie
     return to_views(conn.execute(RECENT_COMPLAINTS, (limit,)).fetchall())
 
 
-def review_queue(conn: psycopg.Connection, limit: int) -> list[ComplaintView]:
-    """Complaints sent to review and not yet decided, oldest first."""
+def review_queue(conn: psycopg.Connection, limit: int, offset: int = 0) -> list[ComplaintView]:
+    """Complaints sent to review and not yet decided, oldest first, skipping the first `offset`."""
 
-    return to_views(conn.execute(REVIEW_QUEUE, (limit,)).fetchall())
+    return to_views(conn.execute(REVIEW_QUEUE, {"limit": limit, "offset": offset}).fetchall())
+
+
+def review_queue_size(conn: psycopg.Connection) -> int:
+    return conn.execute("SELECT count(*) AS size FROM results WHERE status = 'needs_review'").fetchone()["size"]
 
 
 def pipeline_stats(conn: psycopg.Connection) -> dict[str, Any]:

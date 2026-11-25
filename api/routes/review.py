@@ -18,7 +18,7 @@ from api.auth import require_reviewer
 from api.dependencies import get_conn, get_producer
 from api.models import EnrichmentOut, ResultOut, to_enrichment_out, to_result_out
 from pipeline.config import get_settings
-from pipeline.db import ComplaintView, get_result, record_review, review_queue
+from pipeline.db import ComplaintView, get_result, record_review, review_queue, review_queue_size
 from pipeline.kafka import TOPIC_CLASSIFIED, KafkaDeliveryError, send
 from pipeline.labels import load_pairs
 from pipeline.schemas import ClassifiedEvent, ReviewAction
@@ -64,6 +64,13 @@ class ReviewItemOut(BaseModel):
     enrichment: EnrichmentOut | None = None
 
 
+class ReviewQueueOut(BaseModel):
+    """One page of the review queue, and how many complaints are waiting in all."""
+
+    items: list[ReviewItemOut]
+    total: int
+
+
 def to_review_item_out(view: ComplaintView) -> ReviewItemOut:
     complaint = view.complaint
 
@@ -96,14 +103,21 @@ def get_allowed_pairs() -> list[tuple[str, str]]:
         )
 
 
-@router.get("/review/queue", response_model=list[ReviewItemOut])
+@router.get("/review/queue", response_model=ReviewQueueOut)
 def get_review_queue(
-    limit: int = Query(default=50, ge=1, le=200),
+    limit: int = Query(default=10, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
     conn: psycopg.Connection = Depends(get_conn),
-) -> list[ReviewItemOut]:
-    """Complaints waiting for review, oldest first. Anyone can read the queue; deciding needs a reviewer token."""
+) -> ReviewQueueOut:
+    """Complaints waiting for review, oldest first, a page at a time.
 
-    return [to_review_item_out(view) for view in review_queue(conn, limit)]
+    Anyone can read the queue; deciding needs a reviewer token.
+    """
+
+    return ReviewQueueOut(
+        items=[to_review_item_out(view) for view in review_queue(conn, limit, offset)],
+        total=review_queue_size(conn),
+    )
 
 
 @router.get(
