@@ -1,60 +1,41 @@
 "use client";
 
-import { useEffect, useEffectEvent, useReducer, useState } from "react";
+import { useReducer } from "react";
 
-import { api, API_BASE_URL, type RecentComplaint } from "./api";
-import { type Connection, connectionAfterError } from "./connection";
-import { initialLiveState, LIVE_EVENT_NAMES, type LiveEvent, liveReducer } from "./live";
+import { api, type RecentComplaint } from "./api";
+import { initialLiveState, type LiveEvent, liveReducer } from "./live";
+import { useLiveStream } from "./live-stream";
 
 /**
- * The newest complaints, kept up to date from GET /stream, and the state of that connection.
+ * The newest complaints, kept up to date from the live stream, and the state of its connection.
  * `onEvent` is also told about every event, for anything else on the page that reacts to them.
  */
 export function useLiveComplaints(initial: RecentComplaint[], onEvent?: (event: LiveEvent) => void) {
   const [state, dispatch] = useReducer(liveReducer, initial, initialLiveState);
-  const [connection, setConnection] = useState<Connection>("connecting");
 
-  // Always calls the latest onEvent without reopening the stream when it changes
-  const handleEvent = useEffectEvent((event: LiveEvent) => {
-    dispatch({ type: "event", event });
-    onEvent?.(event);
-  });
-
-  useEffect(() => {
-    const source = new EventSource(`${API_BASE_URL}/stream`);
-
-    const reload = async () => {
-      try {
-        const { data } = await api.GET("/complaints/recent");
-        if (data) {
-          dispatch({ type: "loaded", complaints: data });
-        }
-      } catch {
-        // If the list cannot be reloaded, the complaints already shown stay
+  const reload = async () => {
+    try {
+      const { data } = await api.GET("/complaints/recent");
+      if (data) {
+        dispatch({ type: "loaded", complaints: data });
       }
-    };
-
-    // Events sent while the page was disconnected are missed, so every connection reloads the list
-    source.onopen = () => {
-      setConnection("live");
-      reload();
-    };
-
-    source.onerror = () => setConnection(connectionAfterError(source));
-
-    for (const name of LIVE_EVENT_NAMES) {
-      source.addEventListener(name, (message) => {
-        handleEvent({ name, data: JSON.parse(message.data) } as LiveEvent);
-
-        // A reviewed complaint may have arrived long ago and not be on the page, so the list is reloaded
-        if (name === "reviewed") {
-          reload();
-        }
-      });
+    } catch {
+      // If the list cannot be reloaded, the complaints already shown stay
     }
+  };
 
-    return () => source.close();
-  }, []);
+  const connection = useLiveStream({
+    onOpen: reload,
+    onEvent: (event) => {
+      dispatch({ type: "event", event });
+      onEvent?.(event);
+
+      // A reviewed complaint may have arrived long ago and not be on the page, so the list is reloaded
+      if (event.name === "reviewed") {
+        reload();
+      }
+    },
+  });
 
   return { complaints: state.complaints, connection };
 }

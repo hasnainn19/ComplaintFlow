@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 
 import { SiteNav } from "@/components/site-nav";
+import { LiveStreamProvider } from "@/lib/live-stream";
 
 import "./globals.css";
 
@@ -31,16 +32,18 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col font-sans">
-        <header className="border-b border-foreground/10">
-          <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
-            <Link href="/" className="font-semibold tracking-tight">
-              ComplaintFlow
-            </Link>
-            <SiteNav />
-          </div>
-        </header>
+        <LiveStreamProvider>
+          <header className="border-b border-foreground/10">
+            <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
+              <Link href="/" className="font-semibold tracking-tight">
+                ComplaintFlow
+              </Link>
+              <SiteNav />
+            </div>
+          </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">{children}</main>
+          <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">{children}</main>
+        </LiveStreamProvider>
       </body>
     </html>
   );
