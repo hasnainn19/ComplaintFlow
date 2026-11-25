@@ -1,6 +1,6 @@
 import { cacheLife } from "next/cache";
 
-import { api, type EvalSummary, type RecentComplaint, type Stats } from "./api";
+import { api, type EvalSummary, type LabelOption, type RecentComplaint, type ReviewItem, type Stats } from "./api";
 
 export async function getEvalSummary(): Promise<EvalSummary> {
   "use cache";
@@ -28,6 +28,38 @@ export async function getRecentComplaints(): Promise<RecentComplaint[]> {
   const { data } = await api.GET("/complaints/recent");
   if (!data) {
     throw new Error("The newest complaints could not be loaded");
+  }
+
+  return data;
+}
+
+export async function getReviewQueue(limit: number): Promise<ReviewItem[]> {
+  const { data } = await api.GET("/review/queue", { params: { query: { limit } } });
+  if (!data) {
+    throw new Error("The review queue could not be loaded");
+  }
+
+  return data;
+}
+
+/** The products and issues a reviewer can choose, or null if the API cannot offer them right now. */
+export async function getReviewLabels(): Promise<LabelOption[] | null> {
+  // A failure is not cached, so the next visit asks again
+  try {
+    return await fetchReviewLabels();
+  } catch {
+    return null;
+  }
+}
+
+async function fetchReviewLabels(): Promise<LabelOption[]> {
+  "use cache";
+  // They only change when a new classifier is deployed
+  cacheLife("hours");
+
+  const { data } = await api.GET("/review/labels");
+  if (!data) {
+    throw new Error("The review choices could not be loaded");
   }
 
   return data;
