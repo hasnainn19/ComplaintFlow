@@ -165,12 +165,22 @@ def received(conn, complaint_id: str, at: datetime) -> None:
     conn.execute("UPDATE complaints SET received_at = %s WHERE complaint_id = %s", (at, complaint_id))
 
 
+def classified(conn, complaint_id: str, at: datetime) -> None:
+    """Set when a complaint arrived and its result was saved, as if it was classified at once."""
+
+    received(conn, complaint_id, at)
+    conn.execute(
+        "UPDATE results SET created_at = %s, updated_at = %s WHERE complaint_id = %s", (at, at, complaint_id)
+    )
+
+
 def test_recent_complaints_come_newest_first_with_what_has_been_saved(conn):
     for hour, complaint_id in enumerate(["a", "b", "c"]):
         db.insert_complaint(conn, make_complaint(complaint_id))
         received(conn, complaint_id, datetime(2026, 11, 20, hour, tzinfo=timezone.utc))
 
     db.insert_result(conn, make_result("b"))
+    classified(conn, "b", datetime(2026, 11, 20, 1, tzinfo=timezone.utc))
     db.insert_enrichment(conn, make_enrichment("c"))
 
     newest, middle, oldest = db.recent_complaints(conn, limit=10)
@@ -180,6 +190,19 @@ def test_recent_complaints_come_newest_first_with_what_has_been_saved(conn):
     assert (middle.result.product, middle.enrichment) == ("Credit card", None)
     assert (oldest.result, oldest.enrichment) == (None, None)
     assert len(db.recent_complaints(conn, limit=2)) == 2
+
+
+def test_a_complaint_reviewed_just_now_counts_as_recent(conn):
+    for hour, complaint_id in enumerate(["old", "new"]):
+        db.insert_complaint(conn, make_complaint(complaint_id))
+        db.insert_result(conn, make_result(complaint_id))
+        classified(conn, complaint_id, datetime(2026, 11, 20, hour, tzinfo=timezone.utc))
+
+    # A reviewer decided the older complaint a day later
+    reviewed_at = datetime(2026, 11, 21, tzinfo=timezone.utc)
+    conn.execute("UPDATE results SET updated_at = %s WHERE complaint_id = 'old'", (reviewed_at,))
+
+    assert [view.complaint["complaint_id"] for view in db.recent_complaints(conn, limit=10)] == ["old", "new"]
 
 
 def test_review_queue_has_undecided_complaints_oldest_first(conn):
@@ -279,6 +302,26 @@ def test_pipeline_stats_count_each_stage_and_time(conn):
     assert stats["median_classification_ms"] == 200
     # A reused answer counts too: it is how long the complaint waited for a summary
     assert stats["median_enrichment_ms"] == pytest.approx(1002.5)
+
+
+def test_pipeline_stats_put_each_complaint_in_one_stage(conn):
+    unsure = {"status": "needs_review", "review_reason": "low_confidence"}
+    for complaint_id, changes, summarised in [
+        ("waiting", None, False),
+        ("classified", {}, False),
+        ("summarised", {}, True),
+        ("unsure", unsure, True),
+        ("reviewed", {"decided_by": "human"}, True),
+    ]:
+        db.insert_complaint(conn, make_complaint(complaint_id))
+        if changes is not None:
+            db.insert_result(conn, make_result(complaint_id).model_copy(update=changes))
+        if summarised:
+            db.insert_enrichment(conn, make_enrichment(complaint_id))
+
+    stages = db.pipeline_stats(conn)["stages"]
+
+    assert stages == {"received": 1, "classified": 1, "summarised": 1, "review": 1, "reviewed": 1}
 
 
 def test_pipeline_stats_time_only_the_last_24_hours(conn):

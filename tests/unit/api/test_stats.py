@@ -14,6 +14,7 @@ def test_stats_include_the_daily_llm_cap(make_app, monkeypatch):
         "needs_review": 74,
         "reviewed": 3,
         "enriched": 808,
+        "stages": {"received": 2, "classified": 190, "summarised": 732, "review": 74, "reviewed": 3},
         "llm_calls_today": 500,
         "llm_cost_today_usd": 0.036,
         "llm_cost_total_usd": 0.058,
@@ -27,6 +28,7 @@ def test_stats_include_the_daily_llm_cap(make_app, monkeypatch):
     assert (body["classified"], body["needs_review"], body["reviewed"]) == (998, 74, 3)
     assert (body["llm_calls_today"], body["llm_daily_cap"]) == (500, 500)
     assert body["median_enrichment_ms"] is None
+    assert body["stages"]["review"] == 74
 
 
 def test_eval_summary_lists_every_approach_and_the_threshold_sweep(make_app):

@@ -205,7 +205,7 @@ def get_recent_complaints(
     limit: int = Query(default=50, ge=1, le=200),
     conn: psycopg.Connection = Depends(get_conn),
 ) -> list[RecentComplaintOut]:
-    """The newest complaints first, each in its current state: queued, classified, or sent to review."""
+    """The most recently active complaints first (arrived, or decided by a reviewer), each in its current state."""
 
     return [to_recent_complaint_out(view) for view in recent_complaints(conn, limit)]
 

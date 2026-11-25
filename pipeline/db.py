@@ -49,7 +49,9 @@ RECENT_COMPLAINTS = """
     FROM complaints c
     LEFT JOIN results r USING (complaint_id)
     LEFT JOIN enrichments e USING (complaint_id)
-    ORDER BY c.received_at DESC, c.complaint_id DESC
+    -- Latest activity: when the complaint arrived, or when its result last changed (a review).
+    -- GREATEST skips the NULL of a complaint without a result.
+    ORDER BY GREATEST(c.received_at, r.updated_at) DESC, c.complaint_id DESC
     LIMIT %s
 """
 
@@ -86,6 +88,19 @@ PIPELINE_STATS = """
         (SELECT count(*) FROM results WHERE status = 'needs_review') AS needs_review,
         (SELECT count(*) FROM results WHERE decided_by = 'human') AS reviewed,
         (SELECT count(*) FROM enrichments) AS enriched,
+
+        -- Each complaint in exactly one stage, by the same rules the Live page uses for its columns
+        (SELECT jsonb_build_object(
+            'received', count(*) FILTER (WHERE r.complaint_id IS NULL),
+            'classified', count(*) FILTER (
+                WHERE r.status = 'done' AND r.decided_by = 'model' AND e.complaint_id IS NULL),
+            'summarised', count(*) FILTER (
+                WHERE r.status = 'done' AND r.decided_by = 'model' AND e.complaint_id IS NOT NULL),
+            'review', count(*) FILTER (WHERE r.status = 'needs_review'),
+            'reviewed', count(*) FILTER (WHERE r.decided_by = 'human'))
+         FROM complaints c
+         LEFT JOIN results r USING (complaint_id)
+         LEFT JOIN enrichments e USING (complaint_id)) AS stages,
 
         (SELECT count(*) FROM enrichments
          WHERE input_tokens > 0 AND created_at >= date_trunc('day', now(), 'UTC')) AS llm_calls_today,
@@ -284,7 +299,10 @@ def to_views(rows: list[dict[str, Any]]) -> list[ComplaintView]:
 
 
 def recent_complaints(conn: psycopg.Connection, limit: int) -> list[ComplaintView]:
-    """The newest complaints first, each with whatever has been saved for it so far."""
+    """The most recently active complaints first, each with whatever has been saved for it so far.
+
+    A complaint counts as active when it arrives and again when a reviewer decides it.
+    """
 
     return to_views(conn.execute(RECENT_COMPLAINTS, (limit,)).fetchall())
 
