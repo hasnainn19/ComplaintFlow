@@ -24,10 +24,7 @@ export function useLiveComplaints(initial: RecentComplaint[], onEvent?: (event: 
   useEffect(() => {
     const source = new EventSource(`${API_BASE_URL}/stream`);
 
-    // Events sent while the page was disconnected are missed, so every connection reloads the list
-    source.onopen = async () => {
-      setConnection("live");
-
+    const reload = async () => {
       try {
         const { data } = await api.GET("/complaints/recent");
         if (data) {
@@ -38,6 +35,12 @@ export function useLiveComplaints(initial: RecentComplaint[], onEvent?: (event: 
       }
     };
 
+    // Events sent while the page was disconnected are missed, so every connection reloads the list
+    source.onopen = () => {
+      setConnection("live");
+      reload();
+    };
+
     // The browser reconnects by itself unless the API refused the stream outright
     source.onerror = () => {
       setConnection(source.readyState === EventSource.CLOSED ? "offline" : "reconnecting");
@@ -46,6 +49,11 @@ export function useLiveComplaints(initial: RecentComplaint[], onEvent?: (event: 
     for (const name of LIVE_EVENT_NAMES) {
       source.addEventListener(name, (message) => {
         handleEvent({ name, data: JSON.parse(message.data) } as LiveEvent);
+
+        // A reviewed complaint may have arrived long ago and not be on the page, so the list is reloaded
+        if (name === "reviewed") {
+          reload();
+        }
       });
     }
 

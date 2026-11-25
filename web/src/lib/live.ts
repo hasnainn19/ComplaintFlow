@@ -33,7 +33,7 @@ export function stageOf(complaint: RecentComplaint): Stage {
 type Progress = Partial<Pick<RecentComplaint, "status" | "result" | "enrichment">>;
 
 export type LiveState = {
-  /** Newest first, at most `limit` of them. */
+  /** Most recently active first, at most `limit` of them. */
   complaints: RecentComplaint[];
   /** What arrived for a complaint before its "received" event, applied once that arrives. */
   early: Record<string, Progress>;
@@ -144,10 +144,17 @@ function rememberEarly(early: Record<string, Progress>, complaintId: string, pro
   return updated;
 }
 
-function newestFirst(complaints: RecentComplaint[]): RecentComplaint[] {
+/** When something last happened to a complaint: it arrived, or its result was decided. */
+function lastActive(complaint: RecentComplaint): number {
   // Compared as times, since the API may write the same moment with different precision
+  const arrived = Date.parse(complaint.received_at);
+  const decided = complaint.result?.decided_at ? Date.parse(complaint.result.decided_at) : arrived;
+
+  return Math.max(arrived, decided);
+}
+
+function newestFirst(complaints: RecentComplaint[]): RecentComplaint[] {
   return [...complaints].sort(
-    (a, b) =>
-      Date.parse(b.received_at) - Date.parse(a.received_at) || b.complaint_id.localeCompare(a.complaint_id),
+    (a, b) => lastActive(b) - lastActive(a) || b.complaint_id.localeCompare(a.complaint_id),
   );
 }

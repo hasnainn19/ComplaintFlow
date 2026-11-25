@@ -1,6 +1,7 @@
 "use client";
 
 import { AnimatePresence, LayoutGroup, MotionConfig } from "motion/react";
+import Link from "next/link";
 import { useState } from "react";
 
 import type { RecentComplaint, Stats } from "@/lib/api";
@@ -21,7 +22,7 @@ const STAGE_LABELS: Record<Stage, string> = {
   reviewed: "Reviewed",
 };
 
-// Keeps each column short; the heading still counts every complaint in it
+// Keeps each column short; its heading counts every complaint at that stage
 const CARDS_PER_COLUMN = 6;
 
 const CONNECTION_STYLES: Record<Connection, { label: string; dot: string }> = {
@@ -46,10 +47,12 @@ type Props = {
 };
 
 export function LiveFeed({ initial, initialStats }: Props) {
-  const stats = useStats(initialStats);
+  const { stats, refreshSoon } = useStats(initialStats);
   const [pulses, setPulses] = useState<Partial<Record<EdgeId, number>>>({});
 
-  const showOnDiagram = (event: LiveEvent) => {
+  const showEvent = (event: LiveEvent) => {
+    refreshSoon();
+
     setPulses((current) => {
       const next = { ...current };
       for (const edge of EVENT_EDGES[event.name]) {
@@ -60,7 +63,7 @@ export function LiveFeed({ initial, initialStats }: Props) {
     });
   };
 
-  const { complaints, connection } = useLiveComplaints(initial, showOnDiagram);
+  const { complaints, connection } = useLiveComplaints(initial, showEvent);
 
   const [openId, setOpenId] = useState<string | null>(null);
   const open = complaints.find((complaint) => complaint.complaint_id === openId);
@@ -78,7 +81,8 @@ export function LiveFeed({ initial, initialStats }: Props) {
           {CONNECTION_STYLES[connection].label}
         </p>
         <p className="text-xs text-foreground/60">
-          The {complaints.length} newest complaints; each column shows its latest {CARDS_PER_COLUMN}.
+          Totals cover the whole pipeline; each column shows its {CARDS_PER_COLUMN} most recently active
+          complaints.
         </p>
       </div>
 
@@ -107,10 +111,22 @@ export function LiveFeed({ initial, initialStats }: Props) {
             >
               <h2 id={`stage-${stage}`} className="flex items-baseline justify-between text-sm font-medium">
                 {STAGE_LABELS[stage]}
-                <span className="text-xs font-normal tabular-nums text-foreground/60">{byStage[stage].length}</span>
+                <span className="text-xs font-normal tabular-nums text-foreground/60">
+                  {formatCount(stats.stages[stage])}
+                </span>
               </h2>
 
-              {byStage[stage].length === 0 && <p className="mt-3 text-xs text-foreground/50">None right now</p>}
+              {stage === "review" && stats.stages.review > 0 && (
+                <Link href="/review" className="mt-1 inline-block text-xs underline underline-offset-2">
+                  See all {formatCount(stats.stages.review)} on the Review page
+                </Link>
+              )}
+
+              {byStage[stage].length === 0 && (
+                <p className="mt-3 text-xs text-foreground/50">
+                  {stats.stages[stage] === 0 ? "None right now" : "None recently"}
+                </p>
+              )}
 
               <ul className="mt-3 space-y-2">
                 <AnimatePresence initial={false}>

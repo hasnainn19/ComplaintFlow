@@ -79,7 +79,7 @@ export interface paths {
         };
         /**
          * Get Recent Complaints
-         * @description The newest complaints first, each in its current state: queued, classified, or sent to review.
+         * @description The most recently active complaints first (arrived, or decided by a reviewer), each in its current state.
          */
         get: operations["get_recent_complaints_complaints_recent_get"];
         put?: never;
@@ -485,6 +485,22 @@ export interface components {
             result: components["schemas"]["ResultOut"];
         };
         /**
+         * StageCountsOut
+         * @description How many complaints are at each stage; every complaint is in exactly one.
+         */
+        StageCountsOut: {
+            /** Received */
+            received: number;
+            /** Classified */
+            classified: number;
+            /** Summarised */
+            summarised: number;
+            /** Review */
+            review: number;
+            /** Reviewed */
+            reviewed: number;
+        };
+        /**
          * StatsOut
          * @description Counts of complaints at each stage, LLM use and cost, and median processing times.
          */
@@ -499,6 +515,7 @@ export interface components {
             reviewed: number;
             /** Enriched */
             enriched: number;
+            stages: components["schemas"]["StageCountsOut"];
             /** Llm Calls Today */
             llm_calls_today: number;
             /** Llm Daily Cap */

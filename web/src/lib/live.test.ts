@@ -109,6 +109,17 @@ describe("liveReducer", () => {
     expect(state.complaints.map((complaint) => complaint.complaint_id)).toEqual(["b", "a"]);
   });
 
+  test("a complaint reviewed just now comes first, however long ago it arrived", () => {
+    const decided = { ...RESULT, decided_by: "human" as const, decided_at: "2026-11-24T09:00:00Z" };
+
+    const state = initialLiveState([
+      stored("new", "2026-11-24T08:30:00Z"),
+      stored("old", "2026-11-20T08:00:00Z", { status: "done", result: decided }),
+    ]);
+
+    expect(state.complaints.map((complaint) => complaint.complaint_id)).toEqual(["old", "new"]);
+  });
+
   test("a reloaded list keeps progress the stream brought in while it loaded", () => {
     const streamed = apply(initialLiveState([]), received("a"), enriched("a"), received("b", "2026-11-24T08:00:30Z"));
 
