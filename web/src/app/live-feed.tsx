@@ -1,12 +1,16 @@
 "use client";
 
 import { AnimatePresence, LayoutGroup, MotionConfig } from "motion/react";
+import { useState } from "react";
 
-import type { RecentComplaint } from "@/lib/api";
-import { type Stage, STAGES, stageOf } from "@/lib/live";
+import type { RecentComplaint, Stats } from "@/lib/api";
+import { formatCount } from "@/lib/format";
+import { type LiveEvent, type Stage, STAGES, stageOf } from "@/lib/live";
 import { type Connection, useLiveComplaints } from "@/lib/use-live-complaints";
+import { useStats } from "@/lib/use-stats";
 
 import { ComplaintCard } from "./complaint-card";
+import { EVENT_EDGES, type EdgeId, PipelineDiagram } from "./pipeline-diagram";
 
 const STAGE_LABELS: Record<Stage, string> = {
   received: "Received",
@@ -26,8 +30,36 @@ const CONNECTION_STYLES: Record<Connection, { label: string; dot: string }> = {
   offline: { label: "Offline", dot: "bg-[#d03b3b]" },
 };
 
-export function LiveFeed({ initial }: { initial: RecentComplaint[] }) {
-  const { complaints, connection } = useLiveComplaints(initial);
+function totals(stats: Stats) {
+  return [
+    { label: "Complaints", value: stats.complaints },
+    { label: "Classified", value: stats.classified },
+    { label: "Waiting for review", value: stats.needs_review },
+    { label: "Summarised", value: stats.enriched },
+  ];
+}
+
+type Props = {
+  initial: RecentComplaint[];
+  initialStats: Stats;
+};
+
+export function LiveFeed({ initial, initialStats }: Props) {
+  const stats = useStats(initialStats);
+  const [pulses, setPulses] = useState<Partial<Record<EdgeId, number>>>({});
+
+  const showOnDiagram = (event: LiveEvent) => {
+    setPulses((current) => {
+      const next = { ...current };
+      for (const edge of EVENT_EDGES[event.name]) {
+        next[edge] = (next[edge] ?? 0) + 1;
+      }
+
+      return next;
+    });
+  };
+
+  const { complaints, connection } = useLiveComplaints(initial, showOnDiagram);
 
   const byStage = Object.fromEntries(
     STAGES.map((stage) => [stage, complaints.filter((complaint) => stageOf(complaint) === stage)]),
@@ -45,6 +77,20 @@ export function LiveFeed({ initial }: { initial: RecentComplaint[] }) {
           The {complaints.length} newest complaints; each column shows its latest {CARDS_PER_COLUMN}.
         </p>
       </div>
+
+      {/* The diagram needs room; narrow screens get its totals as a list instead */}
+      <div className="mt-4 hidden md:block">
+        <PipelineDiagram stats={stats} pulses={pulses} />
+      </div>
+
+      <dl className="mt-4 grid grid-cols-2 gap-2 text-sm md:hidden">
+        {totals(stats).map(({ label, value }) => (
+          <div key={label} className="rounded-lg bg-foreground/[0.03] p-3">
+            <dt className="text-xs text-foreground/60">{label}</dt>
+            <dd className="text-lg font-semibold tabular-nums">{formatCount(value)}</dd>
+          </div>
+        ))}
+      </dl>
 
       <LayoutGroup>
         <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">

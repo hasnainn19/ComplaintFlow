@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { Skeleton } from "@/components/skeleton";
 import { Unavailable } from "@/components/unavailable";
-import { getRecentComplaints } from "@/lib/data";
+import { getRecentComplaints, getStats } from "@/lib/data";
 
 import { LiveFeed } from "./live-feed";
 
@@ -31,5 +31,7 @@ export default function LivePage() {
 async function Feed() {
   await connection();
 
-  return <LiveFeed initial={await getRecentComplaints()} />;
+  const [complaints, stats] = await Promise.all([getRecentComplaints(), getStats()]);
+
+  return <LiveFeed initial={complaints} initialStats={stats} />;
 }
