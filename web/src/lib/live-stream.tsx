@@ -18,7 +18,19 @@ type LiveStream = {
 
 const LiveStreamContext = createContext<LiveStream | null>(null);
 
-/** The listeners of the shared stream, and whether it is currently connected. */
+// How long to wait before connecting again once the browser has given up, doubling up to the maximum
+const FIRST_RETRY_MS = 5_000;
+const MAX_RETRY_MS = 60_000;
+
+/** The wait before retry number `attempt`, counting from 0. */
+function retryDelay(attempt: number): number {
+  const delay = Math.min(FIRST_RETRY_MS * 2 ** attempt, MAX_RETRY_MS);
+
+  // Varied a little so that many open pages do not all retry at once
+  return delay * (0.8 + Math.random() * 0.4);
+}
+
+/** The stream's listeners, and whether the stream is currently connected. */
 function createListeners() {
   const listeners = new Set<Listener>();
   let open = false;
@@ -43,7 +55,7 @@ function createListeners() {
     subscribe(listener: Listener) {
       listeners.add(listener);
 
-      // A listener joining an open stream loads its data now, as it would have on connecting
+      // A listener added while the stream is open is told straight away, so it loads its data
       if (open) {
         listener.open();
       }
@@ -55,32 +67,48 @@ function createListeners() {
   };
 }
 
-/** Holds one connection to GET /stream for the whole site, shared by every page. */
+/** Keeps a connection to GET /stream open and passes its events to every listener. */
 export function LiveStreamProvider({ children }: { children: ReactNode }) {
   const [listeners] = useState(createListeners);
   const [connection, setConnection] = useState<Connection>("connecting");
 
   useEffect(() => {
-    const source = new EventSource(`${API_BASE_URL}/stream`);
+    let source: EventSource;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let attempt = 0;
 
-    source.onopen = () => {
-      listeners.setOpen(true);
-      setConnection("live");
-      listeners.notifyOpen();
+    const connect = () => {
+      source = new EventSource(`${API_BASE_URL}/stream`);
+
+      source.onopen = () => {
+        attempt = 0;
+        listeners.setOpen(true);
+        setConnection("live");
+        listeners.notifyOpen();
+      };
+
+      source.onerror = () => {
+        listeners.setOpen(false);
+        setConnection(connectionAfterError(source));
+
+        // The browser retries dropped connections itself but gives up on an error reply, such as a 503
+        if (source.readyState === EventSource.CLOSED) {
+          retry = setTimeout(connect, retryDelay(attempt));
+          attempt += 1;
+        }
+      };
+
+      for (const name of LIVE_EVENT_NAMES) {
+        source.addEventListener(name, (message) => {
+          listeners.notifyEvent({ name, data: JSON.parse(message.data) } as LiveEvent);
+        });
+      }
     };
 
-    source.onerror = () => {
-      listeners.setOpen(false);
-      setConnection(connectionAfterError(source));
-    };
-
-    for (const name of LIVE_EVENT_NAMES) {
-      source.addEventListener(name, (message) => {
-        listeners.notifyEvent({ name, data: JSON.parse(message.data) } as LiveEvent);
-      });
-    }
+    connect();
 
     return () => {
+      clearTimeout(retry);
       listeners.setOpen(false);
       source.close();
     };
@@ -98,7 +126,7 @@ type Handlers = {
 };
 
 /**
- * The shared stream's connection. `onEvent` hears every event; `onOpen` runs each time the
+ * The stream's connection state. `onEvent` hears every event; `onOpen` runs each time the
  * stream connects, and straight away if it already is.
  */
 export function useLiveStream({ onEvent, onOpen }: Handlers = {}): Connection {
