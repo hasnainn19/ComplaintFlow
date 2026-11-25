@@ -4,7 +4,6 @@ import { AnimatePresence, MotionConfig } from "motion/react";
 import Link from "next/link";
 import { useState } from "react";
 
-import { ConnectionStatus } from "@/components/connection-status";
 import type { LabelOption, ReviewQueue } from "@/lib/api";
 import { formatCount } from "@/lib/format";
 import { type DecisionOutcome, PAGE_SIZE } from "@/lib/review";
@@ -66,15 +65,13 @@ export function ReviewBoard({ page, initial, labels }: Props) {
         <SignInForm />
       )}
 
-      <div className="mt-4">
-        <ConnectionStatus
-          connection={connection}
-          // While disconnected the queue shown may be out of date and decisions cannot be saved
-          detail={connection === "reconnecting" || connection === "offline" ? "the queue may be out of date" : undefined}
-        />
-      </div>
+      {(connection === "reconnecting" || connection === "offline") && (
+        <p className="mt-4 text-sm text-foreground/70">
+          The connection to the pipeline is down, so this queue may be out of date.
+        </p>
+      )}
 
-      <p role="status" className="mt-2 min-h-5 text-sm text-foreground/70">
+      <p role="status" className="mt-4 min-h-5 text-sm text-foreground/70">
         {/* Asking the reviewer to sign in again no longer applies once they have */}
         {notice && !(notice.signedOut && session) && notice.text}
       </p>

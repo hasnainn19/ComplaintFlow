@@ -4,7 +4,6 @@ import { AnimatePresence, LayoutGroup, MotionConfig } from "motion/react";
 import Link from "next/link";
 import { type CSSProperties, useState } from "react";
 
-import { ConnectionStatus } from "@/components/connection-status";
 import type { RecentComplaint, Stats } from "@/lib/api";
 import { formatCount } from "@/lib/format";
 import { type LiveEvent, type Stage, STAGES, stageOf } from "@/lib/live";
@@ -58,7 +57,7 @@ export function LiveFeed({ initial, initialStats }: Props) {
     });
   };
 
-  const { complaints, connection } = useLiveComplaints(initial, showEvent);
+  const complaints = useLiveComplaints(initial, showEvent);
   const { scrollerRef, active, height, show } = useSnapPager();
 
   const [openId, setOpenId] = useState<string | null>(null);
@@ -71,13 +70,10 @@ export function LiveFeed({ initial, initialStats }: Props) {
   return (
     // Animations are skipped for visitors who ask their system for reduced motion
     <MotionConfig reducedMotion="user">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <ConnectionStatus connection={connection} />
-        <p className="text-xs text-foreground/60">
-          Totals cover the whole pipeline; each column shows its {CARDS_PER_COLUMN} most recently active
-          complaints.
-        </p>
-      </div>
+      <p className="text-xs text-foreground/60">
+        Totals cover the whole pipeline; each column shows its {CARDS_PER_COLUMN} most recently active
+        complaints.
+      </p>
 
       {/* The diagram needs room; narrow screens get its totals as a list instead */}
       <div className="mt-4 hidden md:block">

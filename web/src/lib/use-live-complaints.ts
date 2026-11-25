@@ -7,7 +7,7 @@ import { initialLiveState, type LiveEvent, liveReducer } from "./live";
 import { useLiveStream } from "./live-stream";
 
 /**
- * The newest complaints, kept up to date from the live stream, and the state of its connection.
+ * The newest complaints, kept up to date from the live stream.
  * `onEvent` is also told about every event, for anything else on the page that reacts to them.
  */
 export function useLiveComplaints(initial: RecentComplaint[], onEvent?: (event: LiveEvent) => void) {
@@ -24,7 +24,7 @@ export function useLiveComplaints(initial: RecentComplaint[], onEvent?: (event: 
     }
   };
 
-  const connection = useLiveStream({
+  useLiveStream({
     onOpen: reload,
     onEvent: (event) => {
       dispatch({ type: "event", event });
@@ -37,5 +37,5 @@ export function useLiveComplaints(initial: RecentComplaint[], onEvent?: (event: 
     },
   });
 
-  return { complaints: state.complaints, connection };
+  return state.complaints;
 }
