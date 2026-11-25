@@ -97,9 +97,14 @@ export function LiveFeed({ initial, initialStats }: Props) {
       </dl>
 
       <LayoutGroup>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        {/* Narrower screens swipe through the columns; the next one peeks in to show there is more */}
+        <div className="mt-4 flex snap-x snap-mandatory items-start gap-4 overflow-x-auto pb-2 lg:grid lg:grid-cols-5 lg:overflow-visible">
           {STAGES.map((stage) => (
-            <section key={stage} aria-labelledby={`stage-${stage}`} className="rounded-xl bg-foreground/[0.03] p-3">
+            <section
+              key={stage}
+              aria-labelledby={`stage-${stage}`}
+              className="w-[85%] shrink-0 snap-start rounded-xl bg-foreground/[0.03] p-3 sm:w-[45%] lg:w-auto"
+            >
               <h2 id={`stage-${stage}`} className="flex items-baseline justify-between text-sm font-medium">
                 {STAGE_LABELS[stage]}
                 <span className="text-xs font-normal tabular-nums text-foreground/60">{byStage[stage].length}</span>
