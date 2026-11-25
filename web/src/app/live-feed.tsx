@@ -10,6 +10,7 @@ import { type Connection, useLiveComplaints } from "@/lib/use-live-complaints";
 import { useStats } from "@/lib/use-stats";
 
 import { ComplaintCard } from "./complaint-card";
+import { ComplaintPanel } from "./complaint-panel";
 import { EVENT_EDGES, type EdgeId, PipelineDiagram } from "./pipeline-diagram";
 
 const STAGE_LABELS: Record<Stage, string> = {
@@ -61,6 +62,9 @@ export function LiveFeed({ initial, initialStats }: Props) {
 
   const { complaints, connection } = useLiveComplaints(initial, showOnDiagram);
 
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = complaints.find((complaint) => complaint.complaint_id === openId);
+
   const byStage = Object.fromEntries(
     STAGES.map((stage) => [stage, complaints.filter((complaint) => stageOf(complaint) === stage)]),
   ) as Record<Stage, RecentComplaint[]>;
@@ -106,7 +110,7 @@ export function LiveFeed({ initial, initialStats }: Props) {
               <ul className="mt-3 space-y-2">
                 <AnimatePresence initial={false}>
                   {byStage[stage].slice(0, CARDS_PER_COLUMN).map((complaint) => (
-                    <ComplaintCard key={complaint.complaint_id} complaint={complaint} />
+                    <ComplaintCard key={complaint.complaint_id} complaint={complaint} onOpen={setOpenId} />
                   ))}
                 </AnimatePresence>
               </ul>
@@ -114,6 +118,16 @@ export function LiveFeed({ initial, initialStats }: Props) {
           ))}
         </div>
       </LayoutGroup>
+
+      {openId && (
+        <ComplaintPanel
+          // A new panel for each complaint, so nothing from the last one is shown while it loads
+          key={openId}
+          complaintId={openId}
+          progress={open ? stageOf(open) : "unknown"}
+          onClose={() => setOpenId(null)}
+        />
+      )}
     </MotionConfig>
   );
 }
