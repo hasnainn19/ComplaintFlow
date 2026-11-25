@@ -183,7 +183,9 @@ export interface paths {
         };
         /**
          * Get Review Queue
-         * @description Complaints waiting for review, oldest first. Anyone can read the queue; deciding needs a reviewer token.
+         * @description Complaints waiting for review, oldest first, a page at a time.
+         *
+         *     Anyone can read the queue; deciding needs a reviewer token.
          */
         get: operations["get_review_queue_review_queue_get"];
         put?: never;
@@ -483,6 +485,16 @@ export interface components {
              */
             action: "confirmed" | "corrected";
             result: components["schemas"]["ResultOut"];
+        };
+        /**
+         * ReviewQueueOut
+         * @description One page of the review queue, and how many complaints are waiting in all.
+         */
+        ReviewQueueOut: {
+            /** Items */
+            items: components["schemas"]["ReviewItemOut"][];
+            /** Total */
+            total: number;
         };
         /**
          * StageCountsOut
@@ -901,6 +913,7 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -914,7 +927,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReviewItemOut"][];
+                    "application/json": components["schemas"]["ReviewQueueOut"];
                 };
             };
             /** @description Validation Error */

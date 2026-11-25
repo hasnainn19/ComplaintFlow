@@ -2,22 +2,24 @@
 
 import { useEffect, useState } from "react";
 
-import { api, API_BASE_URL, type ReviewItem } from "./api";
-import { QUEUE_LIMIT } from "./review";
+import { api, API_BASE_URL, type ReviewQueue } from "./api";
+import { PAGE_SIZE } from "./review";
 
-/** The review queue, reloaded whenever a complaint joins it or leaves it. */
-export function useReviewQueue(initial: ReviewItem[]) {
-  const [items, setItems] = useState(initial);
+/** One page of the review queue, reloaded whenever a complaint joins the queue or leaves it. */
+export function useReviewQueue(initial: ReviewQueue, offset: number) {
+  const [queue, setQueue] = useState(initial);
 
   useEffect(() => {
     const reload = async () => {
       try {
-        const { data } = await api.GET("/review/queue", { params: { query: { limit: QUEUE_LIMIT } } });
+        const { data } = await api.GET("/review/queue", {
+          params: { query: { limit: PAGE_SIZE, offset } },
+        });
         if (data) {
-          setItems(data);
+          setQueue(data);
         }
       } catch {
-        // The queue already shown stays until the next event
+        // The page already shown stays until the next event
       }
     };
 
@@ -27,11 +29,14 @@ export function useReviewQueue(initial: ReviewItem[]) {
     source.addEventListener("reviewed", reload);
 
     return () => source.close();
-  }, []);
+  }, [offset]);
 
   /** Takes a decided complaint off the page straight away, before the event confirms it. */
   const remove = (complaintId: string) =>
-    setItems((current) => current.filter((item) => item.complaint_id !== complaintId));
+    setQueue((current) => ({
+      items: current.items.filter((item) => item.complaint_id !== complaintId),
+      total: Math.max(0, current.total - 1),
+    }));
 
-  return { items, remove };
+  return { ...queue, remove };
 }

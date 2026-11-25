@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { readDecisionReply, readLoginReply } from "./review";
+import { pageFrom, readDecisionReply, readLoginReply } from "./review";
 
 describe("readLoginReply", () => {
   test("the right password gives a session", () => {
@@ -37,5 +37,18 @@ describe("readDecisionReply", () => {
 
   test("an expired token signs the reviewer out", () => {
     expect(readDecisionReply(401, {}).kind).toBe("signed-out");
+  });
+});
+
+describe("pageFrom", () => {
+  test("reads the page number from the address", () => {
+    expect(pageFrom("3")).toBe(3);
+    expect(pageFrom(["2", "5"])).toBe(2);
+  });
+
+  test("anything missing or invalid is the first page", () => {
+    for (const value of [undefined, "", "0", "-1", "2.5", "abc"]) {
+      expect(pageFrom(value)).toBe(1);
+    }
   });
 });

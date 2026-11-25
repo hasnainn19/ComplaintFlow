@@ -1,10 +1,12 @@
 "use client";
 
 import { AnimatePresence, MotionConfig } from "motion/react";
+import Link from "next/link";
 import { useState } from "react";
 
-import type { LabelOption, ReviewItem } from "@/lib/api";
-import { type DecisionOutcome, QUEUE_LIMIT } from "@/lib/review";
+import type { LabelOption, ReviewQueue } from "@/lib/api";
+import { formatCount } from "@/lib/format";
+import { type DecisionOutcome, PAGE_SIZE } from "@/lib/review";
 import { useReviewQueue } from "@/lib/use-review-queue";
 import { saveSession, useSession } from "@/lib/use-session";
 
@@ -25,13 +27,15 @@ function noticeFor(outcome: DecisionOutcome): string {
 }
 
 type Props = {
-  initial: ReviewItem[];
+  page: number;
+  initial: ReviewQueue;
   labels: LabelOption[] | null;
 };
 
-export function ReviewBoard({ initial, labels }: Props) {
+export function ReviewBoard({ page, initial, labels }: Props) {
   const session = useSession();
-  const { items, remove } = useReviewQueue(initial);
+  const { items, total, remove } = useReviewQueue(initial, (page - 1) * PAGE_SIZE);
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const [notice, setNotice] = useState("");
 
   const decided = (complaintId: string, outcome: DecisionOutcome) => {
@@ -66,12 +70,20 @@ export function ReviewBoard({ initial, labels }: Props) {
       </p>
 
       <p className="mt-2 text-sm text-foreground/60">
-        {items.length === 0
+        {total === 0
           ? "Nothing is waiting for review right now."
-          : items.length >= QUEUE_LIMIT
-            ? `Showing the ${QUEUE_LIMIT} complaints that have waited longest.`
-            : `${items.length} ${items.length === 1 ? "complaint is" : "complaints are"} waiting, oldest first.`}
+          : `${formatCount(total)} ${total === 1 ? "complaint is" : "complaints are"} waiting, oldest first.`}
       </p>
+
+      {/* Deciding the last complaints on a late page can leave it empty while others still wait */}
+      {items.length === 0 && total > 0 && (
+        <p className="mt-4 text-sm">
+          Nothing left on this page.{" "}
+          <Link href={`/review?page=${pages}`} className="underline underline-offset-2">
+            Go to page {pages}
+          </Link>
+        </p>
+      )}
 
       <ul className="mt-4 space-y-4">
         <AnimatePresence initial={false}>
@@ -80,6 +92,34 @@ export function ReviewBoard({ initial, labels }: Props) {
           ))}
         </AnimatePresence>
       </ul>
+
+      {pages > 1 && <Pagination page={page} pages={pages} />}
     </MotionConfig>
+  );
+}
+
+function Pagination({ page, pages }: { page: number; pages: number }) {
+  const link = "rounded-md border border-foreground/20 px-3 py-1.5 hover:bg-foreground/5";
+
+  return (
+    <nav aria-label="Review queue pages" className="mt-6 flex items-center justify-between gap-4 text-sm">
+      {page > 1 ? (
+        <Link href={`/review?page=${page - 1}`} className={link}>
+          Previous
+        </Link>
+      ) : (
+        <span />
+      )}
+      <p className="text-foreground/60">
+        Page {page} of {pages}
+      </p>
+      {page < pages ? (
+        <Link href={`/review?page=${page + 1}`} className={link}>
+          Next
+        </Link>
+      ) : (
+        <span />
+      )}
+    </nav>
   );
 }

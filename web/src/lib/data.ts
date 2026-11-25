@@ -1,6 +1,6 @@
 import { cacheLife } from "next/cache";
 
-import { api, type EvalSummary, type LabelOption, type RecentComplaint, type ReviewItem, type Stats } from "./api";
+import { api, type EvalSummary, type LabelOption, type RecentComplaint, type ReviewQueue, type Stats } from "./api";
 
 export async function getEvalSummary(): Promise<EvalSummary> {
   "use cache";
@@ -33,8 +33,8 @@ export async function getRecentComplaints(): Promise<RecentComplaint[]> {
   return data;
 }
 
-export async function getReviewQueue(limit: number): Promise<ReviewItem[]> {
-  const { data } = await api.GET("/review/queue", { params: { query: { limit } } });
+export async function getReviewQueue(limit: number, offset: number): Promise<ReviewQueue> {
+  const { data } = await api.GET("/review/queue", { params: { query: { limit, offset } } });
   if (!data) {
     throw new Error("The review queue could not be loaded");
   }

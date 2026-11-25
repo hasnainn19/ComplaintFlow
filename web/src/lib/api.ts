@@ -28,4 +28,5 @@ export type Classification = Schemas["ClassificationOut"];
 export type Enriched = Schemas["EnrichedOut"];
 
 export type ReviewItem = Schemas["ReviewItemOut"];
+export type ReviewQueue = Schemas["ReviewQueueOut"];
 export type LabelOption = Schemas["LabelOptionOut"];

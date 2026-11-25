@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/skeleton";
 import { Unavailable } from "@/components/unavailable";
 import { getReviewLabels, getReviewQueue } from "@/lib/data";
-import { QUEUE_LIMIT } from "@/lib/review";
+import { PAGE_SIZE, pageFrom } from "@/lib/review";
 
 import { ReviewBoard } from "./review-board";
 
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   title: "Review",
 };
 
-export default function ReviewPage() {
+export default function ReviewPage({ searchParams }: PageProps<"/review">) {
   return (
     <section>
       <h1 className="text-2xl font-semibold tracking-tight">Review</h1>
@@ -25,7 +25,7 @@ export default function ReviewPage() {
       <div className="mt-8">
         <Unavailable what="The review queue and its choices">
           <Suspense fallback={<Skeleton className="h-96" />}>
-            <Queue />
+            <Queue searchParams={searchParams} />
           </Suspense>
         </Unavailable>
       </div>
@@ -34,9 +34,13 @@ export default function ReviewPage() {
 }
 
 // Waits for a request before calling the API, so building the site never needs the API
-async function Queue() {
+async function Queue({ searchParams }: Pick<PageProps<"/review">, "searchParams">) {
   await connection();
-  const [items, labels] = await Promise.all([getReviewQueue(QUEUE_LIMIT), getReviewLabels()]);
 
-  return <ReviewBoard initial={items} labels={labels} />;
+  const page = pageFrom((await searchParams).page);
+  const offset = (page - 1) * PAGE_SIZE;
+  const [queue, labels] = await Promise.all([getReviewQueue(PAGE_SIZE, offset), getReviewLabels()]);
+
+  // A new board for each page, so it starts from that page's complaints
+  return <ReviewBoard key={page} page={page} initial={queue} labels={labels} />;
 }

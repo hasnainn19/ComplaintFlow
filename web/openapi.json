@@ -274,7 +274,7 @@
     "/review/queue": {
       "get": {
         "summary": "Get Review Queue",
-        "description": "Complaints waiting for review, oldest first. Anyone can read the queue; deciding needs a reviewer token.",
+        "description": "Complaints waiting for review, oldest first, a page at a time.\n\nAnyone can read the queue; deciding needs a reviewer token.",
         "operationId": "get_review_queue_review_queue_get",
         "parameters": [
           {
@@ -285,8 +285,19 @@
               "type": "integer",
               "maximum": 200,
               "minimum": 1,
-              "default": 50,
+              "default": 10,
               "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
             }
           }
         ],
@@ -296,11 +307,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ReviewItemOut"
-                  },
-                  "title": "Response Get Review Queue Review Queue Get"
+                  "$ref": "#/components/schemas/ReviewQueueOut"
                 }
               }
             }
@@ -1051,6 +1058,28 @@
           "result"
         ],
         "title": "ReviewOut"
+      },
+      "ReviewQueueOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewItemOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "ReviewQueueOut",
+        "description": "One page of the review queue, and how many complaints are waiting in all."
       },
       "StageCountsOut": {
         "properties": {

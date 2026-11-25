@@ -8,6 +8,9 @@ import { formatPercent } from "@/lib/format";
 import { SOURCE_LABELS, URGENCY_STYLES } from "@/lib/labels";
 import { decide, type DecisionOutcome, type Session } from "@/lib/review";
 
+// Without a summary, a narrative this short is simply shown whole
+const SHORT_NARRATIVE_CHARS = 300;
+
 type Props = {
   item: ReviewItem;
   labels: LabelOption[] | null;
@@ -48,33 +51,37 @@ export function ReviewCard({ item, labels, session, onDecided }: Props) {
 
   return (
     <motion.li
-      layout
+      // Only where the card sits is animated (cards closing up when one leaves), not its size,
+      // so unfolding a long complaint happens at once
+      layout="position"
       initial={{ opacity: 0, y: -8 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, x: 24 }}
+      transition={{ duration: 0.2 }}
       className="rounded-xl border border-foreground/10 p-5 text-sm"
     >
       <p className="text-xs text-foreground/60">
         {[SOURCE_LABELS[item.source] ?? item.source, item.company, item.state].filter(Boolean).join(" · ")}
       </p>
-      <p className="mt-2 whitespace-pre-line leading-relaxed">{item.narrative}</p>
 
-      <div className="mt-4 grid gap-4 sm:grid-cols-2">
-        <div>
-          <p className="text-xs text-foreground/60">The classifier said ({formatPercent(result.confidence)} confident)</p>
-          <p className="mt-1 font-medium">{result.product}</p>
-          <p className="text-foreground/70">{result.issue}</p>
+      {/* What a reviewer needs to decide comes first; the original is one click away */}
+      {enrichment && (
+        <div className="mt-2">
+          <p className="flex items-center gap-1.5 text-xs">
+            <span aria-hidden className={`size-2 rounded-full ${URGENCY_STYLES[enrichment.urgency].dot}`} />
+            {URGENCY_STYLES[enrichment.urgency].label}
+          </p>
+          <p className="mt-1 text-base leading-relaxed">{enrichment.summary}</p>
         </div>
-        {enrichment && (
-          <div>
-            <p className="flex items-center gap-1.5 text-xs">
-              <span aria-hidden className={`size-2 rounded-full ${URGENCY_STYLES[enrichment.urgency].dot}`} />
-              {URGENCY_STYLES[enrichment.urgency].label}
-            </p>
-            <p className="mt-1 text-foreground/70">{enrichment.summary}</p>
-          </div>
-        )}
+      )}
+
+      <div className="mt-4">
+        <p className="text-xs text-foreground/60">The classifier said ({formatPercent(result.confidence)} confident)</p>
+        <p className="mt-1 font-medium">{result.product}</p>
+        <p className="text-foreground/70">{result.issue}</p>
       </div>
+
+      <FullComplaint id={item.complaint_id} narrative={item.narrative} summarised={Boolean(enrichment)} />
 
       {session && !correcting && (
         <div className="mt-4 flex flex-wrap gap-3">
@@ -155,5 +162,61 @@ export function ReviewCard({ item, labels, session, onDecided }: Props) {
         </p>
       )}
     </motion.li>
+  );
+}
+
+type FullComplaintProps = {
+  id: string;
+  narrative: string;
+  /** With a summary above, the original starts hidden; without one, it starts folded to its opening. */
+  summarised: boolean;
+};
+
+function FullComplaint({ id, narrative, summarised }: FullComplaintProps) {
+  const [open, setOpen] = useState(false);
+
+  if (!summarised && narrative.length <= SHORT_NARRATIVE_CHARS) {
+    return <p className="mt-4 whitespace-pre-line leading-relaxed">{narrative}</p>;
+  }
+
+  const textId = `narrative-${id}`;
+  const showText = open || !summarised;
+
+  return (
+    <div className="mt-4">
+      {showText && (
+        <p
+          id={textId}
+          className={`whitespace-pre-line leading-relaxed ${
+            // Folded text fades out over its last lines, which shows there is more
+            open
+              ? "rounded-lg bg-foreground/[0.03] p-3 text-foreground/80"
+              : "line-clamp-4 [mask-image:linear-gradient(to_bottom,black_50%,transparent)]"
+          }`}
+        >
+          {narrative}
+        </p>
+      )}
+
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={showText ? textId : undefined}
+        onClick={() => setOpen(!open)}
+        className="mt-2 inline-flex items-center gap-1.5 rounded-md px-2 py-1 -ml-2 text-sm font-medium hover:bg-foreground/5"
+      >
+        <svg
+          aria-hidden
+          viewBox="0 0 16 16"
+          className={`size-4 transition-transform duration-150 ${open ? "rotate-180" : ""}`}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.5}
+        >
+          <path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        {open ? "Hide the full complaint" : "Read the full complaint"}
+      </button>
+    </div>
   );
 }

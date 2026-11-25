@@ -1,7 +1,14 @@
 import { api } from "./api";
 
-/** The most complaints the Review page shows at once, the ones that have waited longest. */
-export const QUEUE_LIMIT = 50;
+/** How many complaints the Review page shows at a time, oldest first. */
+export const PAGE_SIZE = 10;
+
+/** The page number in the address, read safely: anything missing or invalid is page 1. */
+export function pageFrom(value: string | string[] | undefined): number {
+  const page = Number(Array.isArray(value) ? value[0] : value);
+
+  return Number.isInteger(page) && page > 0 ? page : 1;
+}
 
 export type Session = { token: string; expiresAt: string };
 
