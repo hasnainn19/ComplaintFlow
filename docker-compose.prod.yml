@@ -1,0 +1,48 @@
+# Production overrides, used on top of docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+
+# Docker keeps at most 30 MB of logs per container
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+# Long-running containers come back after a crash or a reboot
+x-production: &production
+  restart: unless-stopped
+  logging: *logging
+
+services:
+  # Kafka and Postgres are reachable only by the other containers
+  kafka:
+    <<: *production
+    ports: !reset []
+
+  postgres:
+    <<: *production
+    ports: !reset []
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+
+  kafka-init:
+    logging: *logging
+
+  # Reachable on the server itself; the reverse proxy is the way in from outside
+  api:
+    <<: *production
+    ports: !override
+      - "127.0.0.1:8000:8000"
+
+  classifier-worker:
+    <<: *production
+
+  enrichment-worker:
+    <<: *production
+
+  retry-worker:
+    <<: *production
+
+  demo-feed:
+    <<: *production
+    profiles: !reset []
