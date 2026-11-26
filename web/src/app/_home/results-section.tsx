@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
@@ -11,15 +10,13 @@ import { ApproachTable } from "./approach-table";
 import { PipelineTotals } from "./pipeline-totals";
 import { ThresholdChart } from "./threshold-chart";
 
-export const metadata: Metadata = {
-  title: "Results",
-};
-
-export default function ResultsPage() {
+export function ResultsSection() {
   return (
-    <div className="space-y-14">
+    <section id="results" aria-labelledby="results-heading" className="scroll-mt-20 space-y-14">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">Results</h1>
+        <h2 id="results-heading" className="text-2xl font-semibold tracking-tight">
+          Results
+        </h2>
         <p className="mt-2 max-w-3xl text-foreground/70">
           How the classifier compares with the other approaches tried, how the confidence threshold was
           chosen, and what the pipeline has handled so far.
@@ -27,9 +24,9 @@ export default function ResultsPage() {
       </header>
 
       <section aria-labelledby="approaches-heading">
-        <h2 id="approaches-heading" className="text-lg font-semibold">
+        <h3 id="approaches-heading" className="text-lg font-semibold">
           Approaches compared
-        </h2>
+        </h3>
         <p className="mt-1 max-w-3xl text-sm text-foreground/70">
           Each approach chose a product and an issue for the same held-out CFPB complaints, which none of
           them saw while being built.
@@ -45,9 +42,9 @@ export default function ResultsPage() {
       </section>
 
       <section aria-labelledby="threshold-heading">
-        <h2 id="threshold-heading" className="text-lg font-semibold">
+        <h3 id="threshold-heading" className="text-lg font-semibold">
           Choosing the confidence threshold
-        </h2>
+        </h3>
         <p className="mt-1 max-w-3xl text-sm text-foreground/70">
           Answers below the threshold go to a person instead of being decided automatically. Raising it
           makes the answers kept more accurate, at the cost of more complaints to review.
@@ -63,9 +60,9 @@ export default function ResultsPage() {
       </section>
 
       <section aria-labelledby="totals-heading">
-        <h2 id="totals-heading" className="text-lg font-semibold">
+        <h3 id="totals-heading" className="text-lg font-semibold">
           Pipeline so far
-        </h2>
+        </h3>
         <p className="mt-1 max-w-3xl text-sm text-foreground/70">
           Every complaint the live pipeline has handled, including the demo feed. Today means since midnight
           UTC, when the daily LLM limit resets.
@@ -79,7 +76,7 @@ export default function ResultsPage() {
           </Unavailable>
         </div>
       </section>
-    </div>
+    </section>
   );
 }
 

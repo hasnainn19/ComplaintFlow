@@ -1,37 +1,13 @@
-import { connection } from "next/server";
-import { Suspense } from "react";
+import { LiveSection } from "./_home/live-section";
+import { ResultsSection } from "./_home/results-section";
+import { TrySection } from "./_home/try-section";
 
-import { Skeleton } from "@/components/skeleton";
-import { Unavailable } from "@/components/unavailable";
-import { getRecentComplaints, getStats } from "@/lib/data";
-
-import { LiveFeed } from "./live-feed";
-
-export default function LivePage() {
+export default function HomePage() {
   return (
-    <section>
-      <h1 className="text-2xl font-semibold tracking-tight">Live pipeline</h1>
-      <p className="mt-2 text-foreground/70">
-        Complaints moving through the pipeline as they arrive: classified, summarised, and sent to a
-        person when the classifier is unsure.
-      </p>
-
-      <div className="mt-8">
-        <Unavailable message="The live pipeline is currently unavailable.">
-          <Suspense fallback={<Skeleton className="h-96" />}>
-            <Feed />
-          </Suspense>
-        </Unavailable>
-      </div>
-    </section>
+    <div className="space-y-24">
+      <LiveSection />
+      <TrySection />
+      <ResultsSection />
+    </div>
   );
-}
-
-// Waits for a request before calling the API, so building the site never needs the API
-async function Feed() {
-  await connection();
-
-  const [complaints, stats] = await Promise.all([getRecentComplaints(), getStats()]);
-
-  return <LiveFeed initial={complaints} initialStats={stats} />;
 }

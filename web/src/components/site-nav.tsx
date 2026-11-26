@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+// Sections of the home page, then pages of their own
 const LINKS = [
-  { href: "/", label: "Live" },
-  { href: "/try", label: "Try it" },
-  { href: "/results", label: "Results" },
+  { href: "/#live", label: "Live" },
+  { href: "/#try", label: "Try it" },
+  { href: "/#results", label: "Results" },
   { href: "/review", label: "Review" },
 ] as const;
 
