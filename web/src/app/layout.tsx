@@ -30,7 +30,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      // Leaves room for the sticky header when jumping to a section
+      className={`${geistSans.variable} ${geistMono.variable} h-full scroll-pt-28 antialiased sm:scroll-pt-20`}
     >
       <body className="flex min-h-full flex-col font-sans">
         <LiveStreamProvider>

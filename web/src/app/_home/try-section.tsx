@@ -2,7 +2,7 @@ import { TryIt } from "./try-it";
 
 export function TrySection() {
   return (
-    <section id="try" aria-labelledby="try-heading" className="scroll-mt-20">
+    <section id="try" aria-labelledby="try-heading">
       <h2 id="try-heading" className="text-2xl font-semibold tracking-tight">
         Try it
       </h2>

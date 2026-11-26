@@ -12,7 +12,7 @@ import { ThresholdChart } from "./threshold-chart";
 
 export function ResultsSection() {
   return (
-    <section id="results" aria-labelledby="results-heading" className="scroll-mt-20 space-y-14">
+    <section id="results" aria-labelledby="results-heading" className="space-y-14">
       <header>
         <h2 id="results-heading" className="text-2xl font-semibold tracking-tight">
           Results

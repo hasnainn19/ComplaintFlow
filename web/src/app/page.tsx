@@ -1,3 +1,4 @@
+import { HowItWorks } from "./_home/how-it-works";
 import { Intro } from "./_home/intro";
 import { LiveSection } from "./_home/live-section";
 import { ResultsSection } from "./_home/results-section";
@@ -9,6 +10,7 @@ export default function HomePage() {
       <Intro />
       <LiveSection />
       <TrySection />
+      <HowItWorks />
       <ResultsSection />
     </div>
   );

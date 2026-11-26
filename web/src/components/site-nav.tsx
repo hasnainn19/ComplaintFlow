@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 const LINKS = [
   { href: "/#live", label: "Live" },
   { href: "/#try", label: "Try it" },
+  { href: "/#how-it-works", label: "How it works" },
   { href: "/#results", label: "Results" },
   { href: "/review", label: "Review" },
 ] as const;
@@ -16,7 +17,7 @@ export function SiteNav() {
 
   return (
     <nav aria-label="Main">
-      <ul className="flex gap-1 text-sm">
+      <ul className="flex text-sm sm:gap-1">
         {LINKS.map(({ href, label }) => {
           const active = pathname === href;
 
@@ -25,7 +26,7 @@ export function SiteNav() {
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`rounded-md px-3 py-2 transition-colors ${
+                className={`whitespace-nowrap rounded-md px-2 py-2 transition-colors sm:px-3 ${
                   active
                     ? "bg-foreground text-background"
                     : "text-foreground/70 hover:bg-foreground/5 hover:text-foreground"

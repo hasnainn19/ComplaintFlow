@@ -9,7 +9,7 @@ import { LiveFeed } from "./live-feed";
 
 export function LiveSection() {
   return (
-    <section id="live" aria-labelledby="live-heading" className="scroll-mt-20">
+    <section id="live" aria-labelledby="live-heading">
       <h2 id="live-heading" className="text-2xl font-semibold tracking-tight">
         Live pipeline
       </h2>
