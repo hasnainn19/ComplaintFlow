@@ -8,26 +8,46 @@ export type LiveEvent =
 
 export const LIVE_EVENT_NAMES = ["received", "classified", "review", "enriched", "reviewed"] as const;
 
-/** Where a complaint is on its way through the pipeline, one column each on the Live page. */
-export type Stage = "received" | "classified" | "summarised" | "review" | "reviewed";
+/** Where a complaint has got to, as the Live feed describes it. */
+export type Outcome = "classifying" | "decided" | "waiting" | "reviewed";
 
-export const STAGES: Stage[] = ["received", "classified", "summarised", "review", "reviewed"];
-
-export function stageOf(complaint: RecentComplaint): Stage {
+export function outcomeOf(complaint: RecentComplaint): Outcome {
   if (complaint.result?.decided_by === "human") {
     return "reviewed";
   }
 
   if (complaint.status === "needs_review") {
-    return "review";
+    return "waiting";
   }
 
-  if (complaint.status === "done") {
-    return complaint.enrichment ? "summarised" : "classified";
+  return complaint.status === "done" ? "decided" : "classifying";
+}
+
+export type Step = { label: string; done: boolean };
+
+/** The steps a complaint takes, in order, and whether each has happened yet. */
+export function stepsOf(complaint: RecentComplaint): Step[] {
+  const outcome = outcomeOf(complaint);
+
+  const steps = [
+    { label: "Received", done: true },
+    { label: "Classified", done: outcome !== "classifying" },
+    { label: "Summarised", done: Boolean(complaint.enrichment) },
+  ];
+
+  // Only complaints the classifier was unsure about go to a person
+  if (outcome === "waiting" || outcome === "reviewed") {
+    steps.push({ label: "Reviewed", done: outcome === "reviewed" });
   }
 
-  // A summary can be saved before the classification; the complaint is still waiting for it
-  return "received";
+  return steps;
+}
+
+/** Changes each time the complaint takes another step. */
+export function progressOf(complaint: RecentComplaint): string {
+  return stepsOf(complaint)
+    .map((step) => (step.done ? "1" : "0"))
+    .join("");
 }
 
 type Progress = Partial<Pick<RecentComplaint, "status" | "result" | "enrichment">>;

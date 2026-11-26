@@ -1,7 +1,15 @@
 import { describe, expect, test } from "vitest";
 
 import type { RecentComplaint } from "./api";
-import { initialLiveState, type LiveEvent, liveReducer, type LiveState, stageOf } from "./live";
+import {
+  initialLiveState,
+  type LiveEvent,
+  liveReducer,
+  type LiveState,
+  outcomeOf,
+  progressOf,
+  stepsOf,
+} from "./live";
 
 const RESULT = {
   product: "Credit card",
@@ -135,24 +143,52 @@ describe("liveReducer", () => {
   });
 });
 
-describe("stageOf", () => {
+describe("outcomeOf", () => {
   const at = "2026-11-24T08:00:00Z";
 
-  test("follows the complaint through each step", () => {
-    expect(stageOf(stored("a", at))).toBe("received");
-    expect(stageOf(stored("a", at, { status: "done", result: RESULT }))).toBe("classified");
-    expect(stageOf(stored("a", at, { status: "done", result: RESULT, enrichment: ENRICHMENT }))).toBe("summarised");
+  test("a complaint is classifying until its result arrives, even if its summary came first", () => {
+    expect(outcomeOf(stored("a", at))).toBe("classifying");
+    expect(outcomeOf(stored("a", at, { enrichment: ENRICHMENT }))).toBe("classifying");
+    expect(outcomeOf(stored("a", at, { status: "done", result: RESULT }))).toBe("decided");
   });
 
-  test("a complaint sent to review stays there until a person decides", () => {
+  test("a complaint sent to review waits until a person decides", () => {
+    const waiting = stored("a", at, { status: "needs_review", result: RESULT });
+    const reviewed = stored("a", at, { status: "done", result: { ...RESULT, decided_by: "human" } });
+
+    expect(outcomeOf(waiting)).toBe("waiting");
+    expect(outcomeOf(reviewed)).toBe("reviewed");
+  });
+});
+
+describe("stepsOf", () => {
+  const at = "2026-11-24T08:00:00Z";
+  const labels = (complaint: RecentComplaint) => stepsOf(complaint).map((step) => step.label);
+  const done = (complaint: RecentComplaint) => stepsOf(complaint).filter((step) => step.done).length;
+
+  test("a decided complaint has three steps, filled in as they happen", () => {
+    const decided = stored("a", at, { status: "done", result: RESULT });
+
+    expect(labels(decided)).toEqual(["Received", "Classified", "Summarised"]);
+    expect(done(stored("a", at))).toBe(1);
+    expect(done(decided)).toBe(2);
+    expect(done({ ...decided, enrichment: ENRICHMENT })).toBe(3);
+  });
+
+  test("a complaint sent to review has a fourth step, done once a person decides", () => {
     const waiting = stored("a", at, { status: "needs_review", result: RESULT, enrichment: ENRICHMENT });
-    const decided = stored("a", at, { status: "done", result: { ...RESULT, decided_by: "human" } });
+    const reviewed = { ...waiting, status: "done" as const, result: { ...RESULT, decided_by: "human" as const } };
 
-    expect(stageOf(waiting)).toBe("review");
-    expect(stageOf(decided)).toBe("reviewed");
+    expect(labels(waiting)).toEqual(["Received", "Classified", "Summarised", "Reviewed"]);
+    expect(done(waiting)).toBe(3);
+    expect(done(reviewed)).toBe(4);
   });
 
-  test("a summary saved before the classification leaves the complaint received", () => {
-    expect(stageOf(stored("a", at, { enrichment: ENRICHMENT }))).toBe("received");
+  test("progress changes with each step", () => {
+    const queued = stored("a", at);
+    const decided = stored("a", at, { status: "done", result: RESULT });
+
+    expect(progressOf(queued)).not.toBe(progressOf(decided));
+    expect(progressOf(decided)).not.toBe(progressOf({ ...decided, enrichment: ENRICHMENT }));
   });
 });
