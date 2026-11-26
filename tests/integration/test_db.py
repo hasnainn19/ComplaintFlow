@@ -306,26 +306,6 @@ def test_pipeline_stats_count_each_stage_and_time(conn):
     assert stats["median_enrichment_ms"] == pytest.approx(1002.5)
 
 
-def test_pipeline_stats_put_each_complaint_in_one_stage(conn):
-    unsure = {"status": "needs_review", "review_reason": "low_confidence"}
-    for complaint_id, changes, summarised in [
-        ("waiting", None, False),
-        ("classified", {}, False),
-        ("summarised", {}, True),
-        ("unsure", unsure, True),
-        ("reviewed", {"decided_by": "human"}, True),
-    ]:
-        db.insert_complaint(conn, make_complaint(complaint_id))
-        if changes is not None:
-            db.insert_result(conn, make_result(complaint_id).model_copy(update=changes))
-        if summarised:
-            db.insert_enrichment(conn, make_enrichment(complaint_id))
-
-    stages = db.pipeline_stats(conn)["stages"]
-
-    assert stages == {"received": 1, "classified": 1, "summarised": 1, "review": 1, "reviewed": 1}
-
-
 def test_pipeline_stats_time_only_the_last_24_hours(conn):
     for complaint_id, latency, hours_ago in [("old", 60_000, 25), ("new", 300, 1)]:
         db.insert_complaint(conn, make_complaint(complaint_id))

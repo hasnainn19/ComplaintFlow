@@ -16,25 +16,14 @@ from pipeline.db import pipeline_stats
 router = APIRouter()
 
 
-class StageCountsOut(BaseModel):
-    """How many complaints are at each stage; every complaint is in exactly one."""
-
-    received: int
-    classified: int
-    summarised: int
-    review: int
-    reviewed: int
-
-
 class StatsOut(BaseModel):
-    """Counts of complaints at each stage, LLM use and cost, and median processing times."""
+    """Complaint counts, LLM use and cost, and median processing times."""
 
     complaints: int
     classified: int
     needs_review: int
     reviewed: int
     enriched: int
-    stages: StageCountsOut
 
     llm_calls_today: int
     llm_daily_cap: int

@@ -1081,40 +1081,6 @@
         "title": "ReviewQueueOut",
         "description": "One page of the review queue, and how many complaints are waiting in all."
       },
-      "StageCountsOut": {
-        "properties": {
-          "received": {
-            "type": "integer",
-            "title": "Received"
-          },
-          "classified": {
-            "type": "integer",
-            "title": "Classified"
-          },
-          "summarised": {
-            "type": "integer",
-            "title": "Summarised"
-          },
-          "review": {
-            "type": "integer",
-            "title": "Review"
-          },
-          "reviewed": {
-            "type": "integer",
-            "title": "Reviewed"
-          }
-        },
-        "type": "object",
-        "required": [
-          "received",
-          "classified",
-          "summarised",
-          "review",
-          "reviewed"
-        ],
-        "title": "StageCountsOut",
-        "description": "How many complaints are at each stage; every complaint is in exactly one."
-      },
       "StatsOut": {
         "properties": {
           "complaints": {
@@ -1136,9 +1102,6 @@
           "enriched": {
             "type": "integer",
             "title": "Enriched"
-          },
-          "stages": {
-            "$ref": "#/components/schemas/StageCountsOut"
           },
           "llm_calls_today": {
             "type": "integer",
@@ -1186,7 +1149,6 @@
           "needs_review",
           "reviewed",
           "enriched",
-          "stages",
           "llm_calls_today",
           "llm_daily_cap",
           "llm_cost_today_usd",
@@ -1195,7 +1157,7 @@
           "median_enrichment_ms"
         ],
         "title": "StatsOut",
-        "description": "Counts of complaints at each stage, LLM use and cost, and median processing times."
+        "description": "Complaint counts, LLM use and cost, and median processing times."
       },
       "ThresholdRowOut": {
         "properties": {

@@ -89,19 +89,6 @@ PIPELINE_STATS = """
         (SELECT count(*) FROM results WHERE decided_by = 'human') AS reviewed,
         (SELECT count(*) FROM enrichments) AS enriched,
 
-        -- Each complaint in exactly one stage, by the same rules the Live page uses for its columns
-        (SELECT jsonb_build_object(
-            'received', count(*) FILTER (WHERE r.complaint_id IS NULL),
-            'classified', count(*) FILTER (
-                WHERE r.status = 'done' AND r.decided_by = 'model' AND e.complaint_id IS NULL),
-            'summarised', count(*) FILTER (
-                WHERE r.status = 'done' AND r.decided_by = 'model' AND e.complaint_id IS NOT NULL),
-            'review', count(*) FILTER (WHERE r.status = 'needs_review'),
-            'reviewed', count(*) FILTER (WHERE r.decided_by = 'human'))
-         FROM complaints c
-         LEFT JOIN results r USING (complaint_id)
-         LEFT JOIN enrichments e USING (complaint_id)) AS stages,
-
         (SELECT count(*) FROM enrichments
          WHERE input_tokens > 0 AND created_at >= date_trunc('day', now(), 'UTC')) AS llm_calls_today,
         (SELECT coalesce(sum(cost_usd), 0)::float8 FROM enrichments
@@ -318,7 +305,7 @@ def review_queue_size(conn: psycopg.Connection) -> int:
 
 
 def pipeline_stats(conn: psycopg.Connection) -> dict[str, Any]:
-    """Counts of complaints at each stage, today's LLM use and cost, and median processing times.
+    """Complaint counts, today's LLM use and cost, and median processing times.
 
     The medians cover the last 24 hours, each from when the complaint was queued, and are
     None if nothing was processed in that time. The summary median includes reused answers,
