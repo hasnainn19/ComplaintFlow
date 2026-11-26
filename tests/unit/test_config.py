@@ -70,10 +70,9 @@ def test_blank_variables_count_as_not_set(clean_env):
     assert settings.review_demo_password is None
 
 
-def test_env_example_loads_as_is(clean_env):
-    """Copying .env.example to .env must give working settings."""
+def test_env_example_leaves_every_default(clean_env):
+    """Copying .env.example to .env unchanged must keep every setting at its default."""
 
-    settings = Settings(_env_file=Path(__file__).parents[2] / ".env.example")
+    from_example = Settings(_env_file=Path(__file__).parents[2] / ".env.example")
 
-    assert settings.kafka_bootstrap_servers == "localhost:9092"
-    assert settings.llm_api_key is None
+    assert from_example == Settings(_env_file=None)

@@ -21,6 +21,13 @@ class Settings(BaseSettings):
         env_file=".env", env_file_encoding="utf-8", extra="ignore", env_ignore_empty=True
     )
 
+    # Secrets
+    llm_api_key: SecretStr | None = None
+    review_demo_password: SecretStr | None = None
+
+    # Set in production
+    cors_allowed_origins: str = "http://localhost:3000"
+
     # Kafka, database and pipeline
     kafka_bootstrap_servers: str = "localhost:9092"
     database_url: str = "postgresql://complaintflow:complaintflow@localhost:5432/complaintflow"
@@ -37,13 +44,11 @@ class Settings(BaseSettings):
 
     # LLM
     llm_model: str = "gpt-6-luna"
-    llm_api_key: SecretStr | None = None
 
     # Demo site and API limits
     llm_daily_cap: int = 500
     try_it_limit_per_hour: int = 10
-    review_demo_password: SecretStr | None = None
-    cors_allowed_origins: str = "http://localhost:3000"
+    # Demo feed: seconds between samples, and days its complaints are kept
     feed_interval_seconds: float = 10.0
     feed_retention_days: int = 7
 
