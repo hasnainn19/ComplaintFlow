@@ -2,9 +2,10 @@
 
 import { useId } from "react";
 
+import { UrgencyLabel } from "@/components/urgency-label";
 import type { Complaint } from "@/lib/api";
 import { formatDuration, formatPercent } from "@/lib/format";
-import { SOURCE_LABELS, URGENCY_STYLES } from "@/lib/labels";
+import { SOURCE_LABELS } from "@/lib/labels";
 import { timelineSteps } from "@/lib/timeline";
 
 // Shown only after a visitor acts, so it renders in the browser and times are in their own time zone
@@ -61,10 +62,7 @@ export function ComplaintDetails({ complaint }: { complaint: Complaint }) {
         {enrichment ? (
           <>
             <p className="mt-2">{enrichment.summary}</p>
-            <p className="mt-3 flex items-center gap-1.5 text-xs font-medium">
-              <span aria-hidden className={`size-2 rounded-full ${URGENCY_STYLES[enrichment.urgency].dot}`} />
-              {URGENCY_STYLES[enrichment.urgency].label}
-            </p>
+            <UrgencyLabel urgency={enrichment.urgency} className="mt-3 text-xs font-medium" />
             <p className="mt-1 text-foreground/70">{enrichment.urgency_reason}</p>
           </>
         ) : (

@@ -3,9 +3,10 @@
 import { motion } from "motion/react";
 import { useState, useTransition } from "react";
 
+import { UrgencyLabel } from "@/components/urgency-label";
 import type { LabelOption, ReviewItem } from "@/lib/api";
 import { formatPercent } from "@/lib/format";
-import { SOURCE_LABELS, URGENCY_STYLES } from "@/lib/labels";
+import { SOURCE_LABELS } from "@/lib/labels";
 import { decide, type DecisionOutcome, type Session } from "@/lib/review";
 
 // Without a summary, a narrative this short is simply shown whole
@@ -67,10 +68,7 @@ export function ReviewCard({ item, labels, session, onDecided }: Props) {
       {/* What a reviewer needs to decide comes first; the original is one click away */}
       {enrichment && (
         <div className="mt-2">
-          <p className="flex items-center gap-1.5 text-xs">
-            <span aria-hidden className={`size-2 rounded-full ${URGENCY_STYLES[enrichment.urgency].dot}`} />
-            {URGENCY_STYLES[enrichment.urgency].label}
-          </p>
+          <UrgencyLabel urgency={enrichment.urgency} className="text-xs" />
           <p className="mt-1 text-base leading-relaxed">{enrichment.summary}</p>
         </div>
       )}

@@ -12,3 +12,5 @@ export const URGENCY_STYLES = {
   medium: { label: "Medium urgency", dot: "bg-[#fab219]" },
   low: { label: "Low urgency", dot: "bg-[#0ca30c]" },
 } as const;
+
+export type Urgency = keyof typeof URGENCY_STYLES;
