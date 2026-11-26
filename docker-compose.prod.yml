@@ -33,6 +33,9 @@ services:
     <<: *production
     ports: !override
       - "127.0.0.1:8000:8000"
+    environment:
+      # Takes each visitor's address from Caddy's X-Forwarded-For header, trusting it from Caddy alone
+      FORWARDED_ALLOW_IPS: 172.30.0.10
 
   classifier-worker:
     <<: *production
@@ -61,8 +64,18 @@ services:
       # Certificates, kept across restarts so they are not requested again
       - caddy-data:/data
       - caddy-config:/config
+    networks:
+      default:
+        ipv4_address: 172.30.0.10
     depends_on:
       - api
+
+# A fixed address range, so that Caddy keeps the address the API trusts
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
 
 volumes:
   caddy-data:
