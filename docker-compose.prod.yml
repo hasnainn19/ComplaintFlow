@@ -28,7 +28,7 @@ services:
   kafka-init:
     logging: *logging
 
-  # Reachable on the server itself; the reverse proxy is the way in from outside
+  # Reached through a reverse proxy via Caddy
   api:
     <<: *production
     ports: !override
@@ -46,3 +46,24 @@ services:
   demo-feed:
     <<: *production
     profiles: !reset []
+
+  caddy:
+    <<: *production
+    image: caddy:2.11
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      API_HOSTNAME: ${API_HOSTNAME:?Set API_HOSTNAME in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates, kept across restarts so they are not requested again
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - api
+
+volumes:
+  caddy-data:
+  caddy-config:
