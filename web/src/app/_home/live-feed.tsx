@@ -4,12 +4,13 @@ import { MotionConfig } from "motion/react";
 import { useState } from "react";
 
 import type { RecentComplaint, Stats } from "@/lib/api";
-import { type LiveEvent, progressOf } from "@/lib/live";
+import { type FeedFilter, type LiveEvent, matchesFilter, progressOf } from "@/lib/live";
 import { useLiveComplaints } from "@/lib/use-live-complaints";
 import { useStats } from "@/lib/use-stats";
 
 import { ComplaintFeed } from "./complaint-feed";
 import { ComplaintPanel } from "./complaint-panel";
+import { FeedFilters } from "./feed-filters";
 import { EVENT_EDGES, type EdgeId, PipelineDiagram } from "./pipeline-diagram";
 import { TotalsList } from "./totals-list";
 
@@ -40,6 +41,10 @@ export function LiveFeed({ initial, initialStats }: Props) {
 
   const complaints = useLiveComplaints(initial, showEvent);
 
+  const [filter, setFilter] = useState<FeedFilter>("all");
+  const shown = complaints.filter((complaint) => matchesFilter(complaint, filter)).slice(0, FEED_SIZE);
+  const empty = filter === "all" ? "No complaints yet. Send one below to start." : "None of the latest complaints match.";
+
   const [openId, setOpenId] = useState<string | null>(null);
   const open = complaints.find((complaint) => complaint.complaint_id === openId);
 
@@ -61,7 +66,11 @@ export function LiveFeed({ initial, initialStats }: Props) {
       </p>
 
       <div className="mt-4">
-        <ComplaintFeed complaints={complaints.slice(0, FEED_SIZE)} onOpen={setOpenId} />
+        <FeedFilters filter={filter} onChange={setFilter} />
+      </div>
+
+      <div className="mt-4">
+        <ComplaintFeed complaints={shown} empty={empty} onOpen={setOpenId} />
       </div>
 
       {openId && (

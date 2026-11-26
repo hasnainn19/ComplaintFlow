@@ -43,6 +43,21 @@ export function stepsOf(complaint: RecentComplaint): Step[] {
   return steps;
 }
 
+/** Which complaints the Live feed shows. */
+export type FeedFilter = "all" | "waiting" | "high";
+
+export function matchesFilter(complaint: RecentComplaint, filter: FeedFilter): boolean {
+  if (filter === "waiting") {
+    return outcomeOf(complaint) === "waiting";
+  }
+
+  if (filter === "high") {
+    return complaint.enrichment?.urgency === "high";
+  }
+
+  return true;
+}
+
 /** Changes each time the complaint takes another step. */
 export function progressOf(complaint: RecentComplaint): string {
   return stepsOf(complaint)
