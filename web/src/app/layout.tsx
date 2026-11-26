@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import Link from "next/link";
 
-import { ConnectionStatus } from "@/components/connection-status";
-import { SiteNav } from "@/components/site-nav";
+import { SiteFooter } from "@/components/site-footer";
+import { SiteHeader } from "@/components/site-header";
 import { LiveStreamProvider } from "@/lib/live-stream";
 
 import "./globals.css";
@@ -35,19 +34,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="flex min-h-full flex-col font-sans">
         <LiveStreamProvider>
-          <header className="sticky top-0 z-10 border-b border-foreground/10 bg-background/90 backdrop-blur">
-            <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
-              <div className="flex items-center gap-3">
-                <Link href="/" className="font-semibold tracking-tight">
-                  ComplaintFlow
-                </Link>
-                <ConnectionStatus />
-              </div>
-              <SiteNav />
-            </div>
-          </header>
+          <SiteHeader />
 
           <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-10">{children}</main>
+
+          <SiteFooter />
         </LiveStreamProvider>
       </body>
     </html>
