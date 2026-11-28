@@ -2,6 +2,26 @@
 
 Every change to a "starting value" from the spec's Decisions table, and every answered open question, gets a dated entry here: what changed and why. Newest first.
 
+## 2026-11-27
+
+- **The backend runs on one Oracle Cloud Ampere A1 VM, and the site on Vercel** (supersedes the spec's starting value of Render or AWS for the API and workers). Oracle's Always Free tier currently allows 2 OCPUs and 12 GB of memory across A1 VMs, which holds the whole stack (about 2.1 GiB) at no cost and with no sleep after inactivity, so the site needs no "waking up" notice. The site is at `complaintflow.hasnainn.dev` and the API will be at `api.complaintflow.hasnainn.dev`; both DNS records are on Cloudflare with the proxy off, so Vercel and Caddy each get their own certificate and the event stream is not routed through Cloudflare's proxy.
+- **The VM starts at 1 OCPU and 6 GB.** Oracle had no A1 capacity in any of the three Ashburn availability domains, so a script on a small Always Free VM retries the launch every 2 minutes, at the smaller size, which is more often available. 6 GB still holds the stack. The VM can be resized to 2 OCPUs and 8 GB once it exists; at 8 GB the stack stays above the 20% memory use below which Oracle may reclaim a VM as idle. Throughput on the final size is to be measured.
+
+## 2026-11-26
+
+- **Live, Try it and Results share one home page,** followed by How it works and About; Review stays a page of its own, since only a signed-in reviewer acts on it. A visitor sees the whole project by scrolling instead of choosing between four pages, and the navbar links jump to each section.
+- **The Live section shows a feed of the 8 most recently active complaints instead of cards moving between columns.** Each row shows the complaint's steps (received, classified, summarised and, when sent to a person, reviewed), and a filter shows only complaints waiting for review or of high urgency. The columns needed swiping on a phone and showed one stage at a time; the feed shows each complaint's whole progress at once. The animated pipeline diagram stays above it, and clicking a row still opens its timeline.
+- **`GET /stats` no longer returns counts per stage.** Only the removed columns used them; the diagram's totals come from the other fields.
+- **Production runs with `docker-compose.prod.yml` on top of `docker-compose.yml`.** It restarts every long-running container after a crash or reboot, keeps at most 30 MB of logs per container, publishes no Kafka or Postgres port, binds the API to the VM's own loopback address, runs the demo feed without its profile, and requires `POSTGRES_PASSWORD` and `API_HOSTNAME` to be set. The development defaults stay in the base file, so local setup is unchanged.
+- **Caddy serves the API over HTTPS.** It gets and renews a Let's Encrypt certificate for `API_HOSTNAME` by itself, with a three-line `Caddyfile`, and keeps it in a volume across restarts. Caddy has a fixed address on a fixed subnet (172.30.0.10), and uvicorn trusts the forwarded client address from that address only (`FORWARDED_ALLOW_IPS`), so the rate limits count each visitor and a visitor cannot fake their address with the header.
+- **`.env.example` separates secrets, production-only settings and optional settings.** Optional settings are listed empty, so a copied file changes nothing and the defaults live in one place, `pipeline/config.py`; a unit test checks that copying `.env.example` unchanged gives the same settings as having no `.env`. The development Postgres password moved from the Compose file into `POSTGRES_PASSWORD`, with the old value as its default.
+
+## 2026-11-25
+
+- **The site keeps one live stream connection for every page,** opened in the root layout and shared through React context, instead of one per page or component. A visitor moving between pages keeps a single connection to `GET /stream`, which counts towards the API's limit of 200 open streams, and every part of the page sees the same events.
+- **The navbar shows the live connection on every page** (Live, Connecting, Reconnecting or Offline), replacing the separate notices on each page.
+- **The site reconnects after the browser gives up on the stream.** `EventSource` reconnects by itself after a dropped connection, but stops for good when the API answers with an error, for example while it restarts. The site then connects again itself after 5 seconds, doubling up to 1 minute, each wait varied by up to 20% so that many open pages do not all retry at once. Every page reloads its data when the stream opens again, so nothing missed while offline stays missing.
+
 ## 2026-11-24
 
 - **The submission limit is counted in memory by the API** (`TRY_IT_LIMIT_PER_HOUR`, 10 per client address in any rolling hour; `POST /complaints` answers 429 with `Retry-After` beyond that). The demo runs one API process on one server, so a shared store such as Redis would add a service for no benefit; the counts reset when the API restarts. Requests turned away do not count. Behind a reverse proxy the API has to trust the proxy's forwarded client address (uvicorn's `--forwarded-allow-ips`), or every visitor would share one limit.
