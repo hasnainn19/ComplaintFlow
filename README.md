@@ -2,6 +2,8 @@
 
 An AI complaint-triage pipeline built on real US consumer complaints about financial products, published by the Consumer Financial Protection Bureau (CFPB). Each complaint flows through Kafka to a fine-tuned transformer classifier that picks its product and issue; answers the classifier is unsure about go to a person for review, and an LLM writes a short summary and an urgency for every complaint. Every classification is measured against the CFPB's own labels.
 
+**Live demo:** [complaintflow.hasnainn.dev](https://complaintflow.hasnainn.dev): complaints moving through the pipeline as they arrive, a box to send your own, and the evaluation results.
+
 ## How it works
 
 ![How a complaint moves through ComplaintFlow: intake, Kafka, the classifier and enrichment workers, the confidence decision, human review and PostgreSQL](docs/architecture.svg)
@@ -59,6 +61,17 @@ docker compose up --build -d
 - The API is at http://localhost:8000, with interactive docs at http://localhost:8000/docs. Submit a complaint with `POST /complaints` (or send a random real one with `POST /complaints/samples`), then read its result, summary and urgency with `GET /complaints/{id}`.
 - To keep complaints flowing without the CFPB archive, start the demo feed as well: `docker compose --profile demo up -d`. It sends one of the samples every 10 seconds.
 
+To run the demo site against it, with [Node.js](https://nodejs.org/) (version in `web/.nvmrc`):
+
+```
+cd web
+cp .env.example .env.local
+npm install
+npm run dev
+```
+
+The site is at http://localhost:3000. Reviewing complaints needs `REVIEW_DEMO_PASSWORD` set in the root `.env`.
+
 To replay real complaints, download the CFPB narratives archive into `data/raw/` (see [`data/README.md`](data/README.md)), then:
 
 ```
@@ -74,6 +87,14 @@ uv run python -m scripts.check_replay
 ```
 uv run pytest tests/unit
 uv run pytest tests/integration
+```
+
+The site has its own checks, run from `web/`:
+
+```
+npm test
+npm run typecheck
+npm run lint
 ```
 
 The integration tests start real Kafka and PostgreSQL containers. They include killing the classifier worker in the middle of a replay and checking that nothing is lost or saved twice, and a message that always fails ending up on the dead-letter topic after the last retry.
@@ -98,10 +119,25 @@ uv run python -m evals.run --config evals/configs/classifier.yaml
 
 `--group training` adds PyTorch and transformers for that command; a plain `uv run` leaves them out again. Training took 67 minutes on an RTX 3060: 2 epochs over 97,407 complaints. The export writes a full-precision ONNX model that gives the same answers as the PyTorch model; an 8-bit version was tried and lost most of its accuracy.
 
+## Deployment
+
+The backend runs with Docker Compose on one Oracle Cloud Always Free VM (Ampere A1), and the demo site on Vercel.
+
+- `docker-compose.prod.yml` sits on top of `docker-compose.yml`: containers restart after a crash or reboot, logs are capped, and Kafka and PostgreSQL are reachable only by the other containers.
+- [Caddy](https://caddyserver.com/) serves the API over HTTPS and renews its certificate by itself. The API trusts the forwarded visitor address from Caddy alone, so the rate limits count each visitor.
+- Secrets live only in the server's `.env`. The site's one setting, `NEXT_PUBLIC_API_BASE_URL`, is public.
+
+On the server, after filling in `.env` (including `COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml`):
+
+```
+docker compose up -d --build
+```
+
 ## Key decisions
 
 Every choice and changed setting is logged, with its reasons and numbers, in [`docs/decisions.md`](docs/decisions.md). The main ones:
 
+- **Kafka for the event log.** Its replayable log lets the same complaints be run again after a model change, each worker reads every complaint in its own consumer group, and offsets are committed only after a result is saved.
 - **A fine-tuned classifier instead of an LLM.** It beat the LLM and the hybrid on every accuracy measure, at no cost per complaint and with steadier latency.
 - **The LLM only summarises.** Classification never waits on it, and a missing API key or an outage only delays summaries.
 - **ONNX on a CPU.** The workers need no PyTorch or GPU; the Docker image's installed packages are 268 MB.
