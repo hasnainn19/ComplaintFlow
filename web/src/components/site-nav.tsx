@@ -1,7 +1,4 @@
-"use client";
-
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 
 // Sections of the home page, then pages of their own
 const LINKS = [
@@ -14,30 +11,19 @@ const LINKS = [
 ] as const;
 
 export function SiteNav() {
-  const pathname = usePathname();
-
   return (
-    <nav aria-label="Main" className="overflow-x-auto">
-      <ul className="flex text-sm sm:gap-1">
-        {LINKS.map(({ href, label }) => {
-          const active = pathname === href;
-
-          return (
-            <li key={href}>
-              <Link
-                href={href}
-                aria-current={active ? "page" : undefined}
-                className={`whitespace-nowrap rounded-md px-2 py-2 transition-colors sm:px-3 ${
-                  active
-                    ? "bg-foreground text-background"
-                    : "text-foreground/70 hover:bg-foreground/5 hover:text-foreground"
-                }`}
-              >
-                {label}
-              </Link>
-            </li>
-          );
-        })}
+    <nav aria-label="Main">
+      <ul className="flex flex-wrap text-sm sm:gap-1">
+        {LINKS.map(({ href, label }) => (
+          <li key={href}>
+            <Link
+              href={href}
+              className="block whitespace-nowrap rounded-md px-2 py-2 text-foreground/70 transition-colors hover:bg-foreground/5 hover:text-foreground sm:px-3"
+            >
+              {label}
+            </Link>
+          </li>
+        ))}
       </ul>
     </nav>
   );
