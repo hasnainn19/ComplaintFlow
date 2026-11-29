@@ -43,20 +43,8 @@ export function stepsOf(complaint: RecentComplaint): Step[] {
   return steps;
 }
 
-/** Which complaints the Live feed shows. */
+/** Which of the earlier complaints the Live section lists; the API does the filtering. */
 export type FeedFilter = "all" | "waiting" | "high";
-
-export function matchesFilter(complaint: RecentComplaint, filter: FeedFilter): boolean {
-  if (filter === "waiting") {
-    return outcomeOf(complaint) === "waiting";
-  }
-
-  if (filter === "high") {
-    return complaint.enrichment?.urgency === "high";
-  }
-
-  return true;
-}
 
 /** The complaint that arrived most recently, whatever has happened to the others since. */
 export function newestArrival(complaints: RecentComplaint[]): RecentComplaint | undefined {

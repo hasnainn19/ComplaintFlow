@@ -3,22 +3,21 @@
 import { MotionConfig } from "motion/react";
 import { useState } from "react";
 
-import type { RecentComplaint, Stats } from "@/lib/api";
-import { type FeedFilter, matchesFilter, newestArrival, progressOf } from "@/lib/live";
+import type { RecentPage, Stats } from "@/lib/api";
+import { type FeedFilter, newestArrival, progressOf } from "@/lib/live";
 import { useLiveComplaints } from "@/lib/use-live-complaints";
+import { MAX_RECENT_PAGES, RECENT_PAGE_SIZE, useRecentPage } from "@/lib/use-recent-page";
 import { useStats } from "@/lib/use-stats";
 
 import { ComplaintPanel } from "./complaint-panel";
 import { FeedFilters } from "./feed-filters";
+import { Pager } from "./pager";
 import { PipelineTotals } from "./pipeline-totals";
 import { RecentList } from "./recent-list";
 import { Spotlight } from "./spotlight";
 
-// Keeps the list of earlier complaints short enough to take in at a glance
-const LIST_SIZE = 8;
-
 type Props = {
-  initial: RecentComplaint[];
+  initial: RecentPage;
   initialStats: Stats;
 };
 
@@ -26,13 +25,25 @@ export function LiveFeed({ initial, initialStats }: Props) {
   const { stats, refreshSoon } = useStats(initialStats);
 
   // Every step changes a count, so the totals refresh after each event
-  const complaints = useLiveComplaints(initial, refreshSoon);
+  const complaints = useLiveComplaints(initial.items, refreshSoon);
+  const spotlight = newestArrival(complaints);
 
   const [filter, setFilter] = useState<FeedFilter>("all");
-  const spotlight = newestArrival(complaints);
-  const shown = complaints
-    .filter((complaint) => complaint !== spotlight && matchesFilter(complaint, filter))
-    .slice(0, LIST_SIZE);
+  const [page, setPage] = useState(1);
+  const recent = useRecentPage(
+    { items: initial.items.slice(0, RECENT_PAGE_SIZE), total: initial.total },
+    page,
+    filter,
+  );
+  const pages = Math.min(MAX_RECENT_PAGES, Math.max(1, Math.ceil(recent.total / RECENT_PAGE_SIZE)));
+
+  // The spotlight already shows the newest, so the list leaves it out
+  const shown = recent.items.filter((complaint) => complaint.complaint_id !== spotlight?.complaint_id);
+
+  const changeFilter = (next: FeedFilter) => {
+    setFilter(next);
+    setPage(1);
+  };
 
   const [openId, setOpenId] = useState<string | null>(null);
   const open = complaints.find((complaint) => complaint.complaint_id === openId);
@@ -47,12 +58,18 @@ export function LiveFeed({ initial, initialStats }: Props) {
       )}
 
       <div className="mt-6">
-        <FeedFilters filter={filter} onChange={setFilter} />
+        <FeedFilters filter={filter} onChange={changeFilter} />
       </div>
 
       <div className="mt-3">
         <RecentList complaints={shown} empty="None of the earlier complaints match." onOpen={setOpenId} />
       </div>
+
+      {pages > 1 && (
+        <div className="mt-4">
+          <Pager page={page} pages={pages} onChange={setPage} />
+        </div>
+      )}
 
       <h3 className="mt-10 text-lg font-semibold">Pipeline so far</h3>
       <p className="mt-1 text-sm text-foreground/70">

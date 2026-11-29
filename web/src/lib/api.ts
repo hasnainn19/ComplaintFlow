@@ -22,6 +22,7 @@ export type ThresholdRow = Schemas["ThresholdRowOut"];
 
 export type Sample = Schemas["SampleOut"];
 export type RecentComplaint = Schemas["RecentComplaintOut"];
+export type RecentPage = Schemas["RecentComplaintsOut"];
 export type Complaint = Schemas["ComplaintOut"];
 
 export type Received = Schemas["ReceivedOut"];

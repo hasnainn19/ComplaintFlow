@@ -4,7 +4,7 @@ import {
   api,
   type EvalSummary,
   type LabelOption,
-  type RecentComplaint,
+  type RecentPage,
   type ReviewQueue,
   type Sample,
   type Stats,
@@ -45,7 +45,7 @@ export async function getSamples(): Promise<Sample[]> {
   return data;
 }
 
-export async function getRecentComplaints(): Promise<RecentComplaint[]> {
+export async function getRecentComplaints(): Promise<RecentPage> {
   const { data } = await api.GET("/complaints/recent");
   if (!data) {
     throw new Error("The newest complaints could not be loaded");

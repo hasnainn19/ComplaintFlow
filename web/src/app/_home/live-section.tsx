@@ -33,7 +33,7 @@ export function LiveSection() {
 async function Feed() {
   await connection();
 
-  const [complaints, stats] = await Promise.all([getRecentComplaints(), getStats()]);
+  const [recent, stats] = await Promise.all([getRecentComplaints(), getStats()]);
 
-  return <LiveFeed initial={complaints} initialStats={stats} />;
+  return <LiveFeed initial={recent} initialStats={stats} />;
 }

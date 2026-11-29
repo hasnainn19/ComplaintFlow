@@ -6,7 +6,6 @@ import {
   type LiveEvent,
   liveReducer,
   type LiveState,
-  matchesFilter,
   newestArrival,
   outcomeOf,
   progressOf,
@@ -192,25 +191,6 @@ describe("stepsOf", () => {
 
     expect(progressOf(queued)).not.toBe(progressOf(decided));
     expect(progressOf(decided)).not.toBe(progressOf({ ...decided, enrichment: ENRICHMENT }));
-  });
-});
-
-describe("matchesFilter", () => {
-  const at = "2026-11-24T08:00:00Z";
-  const decided = stored("a", at, { status: "done", result: RESULT, enrichment: ENRICHMENT });
-  const waiting = stored("b", at, { status: "needs_review", result: RESULT });
-  const urgent = stored("c", at, { status: "done", result: RESULT, enrichment: { ...ENRICHMENT, urgency: "high" } });
-
-  test("every complaint matches all", () => {
-    expect([decided, waiting, urgent].every((complaint) => matchesFilter(complaint, "all"))).toBe(true);
-  });
-
-  test("only complaints waiting for a person match waiting", () => {
-    expect([decided, waiting, urgent].filter((complaint) => matchesFilter(complaint, "waiting"))).toEqual([waiting]);
-  });
-
-  test("only complaints rated high urgency match high", () => {
-    expect([decided, waiting, urgent].filter((complaint) => matchesFilter(complaint, "high"))).toEqual([urgent]);
   });
 });
 

@@ -17,7 +17,7 @@ export function useLiveComplaints(initial: RecentComplaint[], onEvent?: (event: 
     try {
       const { data } = await api.GET("/complaints/recent");
       if (data) {
-        dispatch({ type: "loaded", complaints: data });
+        dispatch({ type: "loaded", complaints: data.items });
       }
     } catch {
       // If the list cannot be reloaded, the complaints already shown stay
