@@ -74,14 +74,16 @@ export function ComplaintDetails({ complaint }: { complaint: Complaint }) {
         <ol className="mt-2 space-y-2 border-l border-foreground/15 pl-4">
           {timelineSteps(complaint).map((step) => (
             <li key={step.label} className={step.at ? undefined : "text-foreground/50"}>
-              <span className="font-medium">{step.label}</span>{" "}
               {step.at === null ? (
-                "waiting"
+                <span className="font-medium">{step.pendingLabel}</span>
               ) : (
-                <span className="text-foreground/70">
-                  at {formatTime(step.at)}
-                  {step.afterArrivalMs ? `, ${formatDuration(step.afterArrivalMs)} after arrival` : ""}
-                </span>
+                <>
+                  <span className="font-medium">{step.label}</span>{" "}
+                  <span className="text-foreground/70">
+                    at {formatTime(step.at)}
+                    {step.afterArrivalMs ? `, ${formatDuration(step.afterArrivalMs)} after arrival` : ""}
+                  </span>
+                </>
               )}
             </li>
           ))}

@@ -59,7 +59,7 @@ describe("timelineSteps", () => {
       }),
     );
 
-    expect(waiting.at(-1)).toMatchObject({ label: "Reviewed by a person", at: null });
+    expect(waiting.at(-1)).toMatchObject({ pendingLabel: "Waiting for a reviewer", at: null });
     expect(reviewed.at(-1)?.afterArrivalMs).toBe(240_000);
   });
 });
