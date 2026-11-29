@@ -1,7 +1,5 @@
 # Decision log
 
-Every change to a "starting value" from the spec's Decisions table, and every answered open question, gets a dated entry here: what changed and why. Newest first.
-
 ## 2026-11-29
 
 - **Try it has one way in: the visitor's own complaint, which an example can prefill.** The dropdown of real examples (`GET /complaints/samples`) fills in the form, so the separate "Send a real sample instead" button and `POST /complaints/samples` are removed. A complaint started from an example is sent like any other, as source `api`, without its CFPB labels; those were only kept to check a sample's result, which nothing on the site showed.
