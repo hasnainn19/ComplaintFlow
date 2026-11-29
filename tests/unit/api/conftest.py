@@ -78,12 +78,12 @@ def make_app(monkeypatch):
         monkeypatch.setattr(complaints, "get_result", lambda conn, cid: app.results.get(cid))
         monkeypatch.setattr(complaints, "get_enrichment", lambda conn, cid: app.enrichments.get(cid))
 
-        def recent_complaints(conn, limit, offset=0, show="all"):
-            app.recent_queries.append((limit, offset, show))
+        def recent_complaints(conn, limit, offset=0, show="all", exclude=None):
+            app.recent_queries.append((limit, offset, show, exclude))
             return app.recent[offset : offset + limit]
 
         monkeypatch.setattr(complaints, "recent_complaints", recent_complaints)
-        monkeypatch.setattr(complaints, "recent_complaints_count", lambda conn, show="all": len(app.recent))
+        monkeypatch.setattr(complaints, "recent_complaints_count", lambda conn, show="all", exclude=None: len(app.recent))
         monkeypatch.setattr(stats, "pipeline_stats", lambda conn: app.stats)
         monkeypatch.setattr(
             review, "review_queue", lambda conn, limit, offset: app.queue[offset : offset + limit]

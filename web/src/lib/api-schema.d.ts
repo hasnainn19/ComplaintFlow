@@ -78,7 +78,8 @@ export interface paths {
          * Get Recent Complaints
          * @description The most recently active complaints first (arrived, or decided by a reviewer), each in its current state.
          *
-         *     `offset` skips that many for paging, and `show` keeps only complaints waiting for review or of high urgency.
+         *     `offset` skips that many for paging, `show` keeps only complaints waiting for review or of high urgency,
+         *     and `exclude` leaves one complaint out of both the page and the total.
          */
         get: operations["get_recent_complaints_complaints_recent_get"];
         put?: never;
@@ -747,6 +748,8 @@ export interface operations {
                 offset?: number;
                 /** @description all, waiting (for review) or high (urgency) */
                 show?: "all" | "waiting" | "high";
+                /** @description A complaint ID to leave out, such as one shown elsewhere */
+                exclude?: string | null;
             };
             header?: never;
             path?: never;

@@ -59,6 +59,7 @@ RECENT_FROM = """
     LEFT JOIN results r USING (complaint_id)
     LEFT JOIN enrichments e USING (complaint_id)
     WHERE {condition}
+        AND (%(exclude)s::text IS NULL OR c.complaint_id <> %(exclude)s)
 """
 
 RECENT_COMPLAINTS = (
@@ -319,25 +320,30 @@ def to_views(rows: list[dict[str, Any]]) -> list[ComplaintView]:
 
 
 def recent_complaints(
-    conn: psycopg.Connection, limit: int, offset: int = 0, show: RecentFilter = "all"
+    conn: psycopg.Connection,
+    limit: int,
+    offset: int = 0,
+    show: RecentFilter = "all",
+    exclude: str | None = None,
 ) -> list[ComplaintView]:
     """The most recently active complaints first, each with whatever has been saved for it so far,
-    skipping the first `offset` and keeping only those `show` picks.
+    skipping the first `offset`, keeping only those `show` picks and leaving out `exclude`.
 
     A complaint counts as active when it arrives and again when a reviewer decides it.
     """
 
     query = sql.SQL(RECENT_COMPLAINTS).format(condition=RECENT_CONDITIONS[show])
+    params = {"limit": limit, "offset": offset, "exclude": exclude}
 
-    return to_views(conn.execute(query, {"limit": limit, "offset": offset}).fetchall())
+    return to_views(conn.execute(query, params).fetchall())
 
 
-def recent_complaints_count(conn: psycopg.Connection, show: RecentFilter = "all") -> int:
-    """How many complaints `show` picks, in all."""
+def recent_complaints_count(conn: psycopg.Connection, show: RecentFilter = "all", exclude: str | None = None) -> int:
+    """How many complaints `show` picks, in all, leaving out `exclude`."""
 
     query = sql.SQL(RECENT_COUNT).format(condition=RECENT_CONDITIONS[show])
 
-    return conn.execute(query).fetchone()["total"]
+    return conn.execute(query, {"exclude": exclude}).fetchone()["total"]
 
 
 def review_queue(conn: psycopg.Connection, limit: int, offset: int = 0) -> list[ComplaintView]:

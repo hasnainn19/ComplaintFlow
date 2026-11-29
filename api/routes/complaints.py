@@ -203,16 +203,18 @@ def get_recent_complaints(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     show: RecentFilter = Query(default="all", description="all, waiting (for review) or high (urgency)"),
+    exclude: str | None = Query(default=None, description="A complaint ID to leave out, such as one shown elsewhere"),
     conn: psycopg.Connection = Depends(get_conn),
 ) -> RecentComplaintsOut:
     """The most recently active complaints first (arrived, or decided by a reviewer), each in its current state.
 
-    `offset` skips that many for paging, and `show` keeps only complaints waiting for review or of high urgency.
+    `offset` skips that many for paging, `show` keeps only complaints waiting for review or of high urgency,
+    and `exclude` leaves one complaint out of both the page and the total.
     """
 
     return RecentComplaintsOut(
-        items=[to_recent_complaint_out(view) for view in recent_complaints(conn, limit, offset, show)],
-        total=recent_complaints_count(conn, show),
+        items=[to_recent_complaint_out(view) for view in recent_complaints(conn, limit, offset, show, exclude)],
+        total=recent_complaints_count(conn, show, exclude),
     )
 
 

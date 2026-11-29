@@ -230,6 +230,17 @@ def test_recent_complaints_skip_an_offset_and_count_them_all(conn):
     assert db.recent_complaints_count(conn) == 3
 
 
+def test_an_excluded_complaint_is_left_out_of_the_page_and_the_count(conn):
+    for hour, complaint_id in enumerate(["a", "b", "c"]):
+        db.insert_complaint(conn, make_complaint(complaint_id))
+        received(conn, complaint_id, datetime(2026, 11, 20, hour, tzinfo=timezone.utc))
+
+    page = db.recent_complaints(conn, limit=10, exclude="c")
+
+    assert [view.complaint["complaint_id"] for view in page] == ["b", "a"]
+    assert db.recent_complaints_count(conn, exclude="c") == 2
+
+
 def test_recent_complaints_filter_by_review_and_urgency(conn):
     for complaint_id in ["waiting", "high", "plain"]:
         db.insert_complaint(conn, make_complaint(complaint_id))

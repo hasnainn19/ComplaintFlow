@@ -220,9 +220,9 @@ def test_recent_complaints_page_through_with_an_offset_and_a_filter(make_app):
     app = make_app()
     app.recent = [ComplaintView(stored_complaint(str(n)), None, None) for n in range(15)]
 
-    body = app.client.get("/complaints/recent?limit=10&offset=10&show=waiting").json()
+    body = app.client.get("/complaints/recent?limit=10&offset=10&show=waiting&exclude=feed-1").json()
 
-    assert app.recent_queries == [(10, 10, "waiting")]
+    assert app.recent_queries == [(10, 10, "waiting", "feed-1")]
     assert [item["complaint_id"] for item in body["items"]] == [str(n) for n in range(10, 15)]
     assert body["total"] == 15
 
