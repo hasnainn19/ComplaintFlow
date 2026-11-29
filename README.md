@@ -20,7 +20,7 @@ All four approaches were run on the same 1,000 held-out complaints, received aft
 | Approach | Product accuracy | Issue accuracy | Issue macro-F1 | Cost per 1,000 | Median latency |
 | --- | --- | --- | --- | --- | --- |
 | TF-IDF and logistic regression | 0.823 | 0.564 | 0.426 | $0 | 11 ms |
-| LLM only (GPT-6 Luna) | 0.818 | 0.534 | 0.447 | $0.24 | 2.1 s |
+| LLM with 5 similar examples (GPT-6 Luna) | 0.818 | 0.534 | 0.447 | $0.24 | 2.1 s |
 | Hybrid: TF-IDF, then the LLM when unsure | 0.839 | 0.576 | 0.450 | $0.04 | 11 ms |
 | **Fine-tuned ModernBERT (ONNX, CPU)** | **0.849** | **0.586** | **0.474** | **$0** | 220 ms |
 

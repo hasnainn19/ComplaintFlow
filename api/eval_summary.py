@@ -13,7 +13,7 @@ RESULTS_DIR = Path(__file__).parents[1] / "evals" / "results"
 # keyed by the name its result files start with
 APPROACHES = {
     "baseline": "TF-IDF and logistic regression",
-    "llm": "LLM only (GPT-6 Luna)",
+    "llm": "LLM with 5 similar examples (GPT-6 Luna)",
     "hybrid": "Hybrid: TF-IDF, then the LLM when unsure",
     "classifier": "Fine-tuned ModernBERT (ONNX, CPU)",
 }
