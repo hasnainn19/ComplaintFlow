@@ -54,7 +54,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Get Samples
+         * @description A fixed handful of real complaints to start from, one per product where possible.
+         */
+        get: operations["get_samples_complaints_samples_get"];
         put?: never;
         /**
          * Submit Sample
@@ -497,6 +501,22 @@ export interface components {
             total: number;
         };
         /**
+         * SampleOut
+         * @description A real CFPB complaint a visitor can start from, with the product and issue the consumer chose.
+         */
+        SampleOut: {
+            /** Narrative */
+            narrative: string;
+            /** Company */
+            company?: string | null;
+            /** State */
+            state?: string | null;
+            /** Product */
+            product: string;
+            /** Issue */
+            issue: string;
+        };
+        /**
          * StatsOut
          * @description Complaint counts, LLM use and cost, and median processing times.
          */
@@ -692,6 +712,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_samples_complaints_samples_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SampleOut"][];
+                };
             };
         };
     };

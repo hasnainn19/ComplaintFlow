@@ -1,6 +1,6 @@
 """Submitting complaints and reading them back.
 
-POST /complaints, POST /complaints/samples, GET /complaints/recent and GET /complaints/{id}.
+POST /complaints, GET and POST /complaints/samples, GET /complaints/recent and GET /complaints/{id}.
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ from pipeline.db import (
     recent_complaints,
 )
 from pipeline.kafka import TOPIC_RAW, KafkaDeliveryError, send
-from pipeline.samples import sample_complaint
+from pipeline.samples import example_samples, sample_complaint
 from pipeline.schemas import ComplaintMessage, EnrichmentRecord, OptionalText, ResultRecord, ResultStatus
 
 log = logging.getLogger("api")
@@ -49,6 +49,16 @@ class ComplaintIn(BaseModel):
     narrative: str = Field(min_length=20, max_length=10_000)
     company: OptionalText = Field(default=None, max_length=200)
     state: OptionalText = Field(default=None, pattern=r"^[A-Z]{2}$", examples=["DE"])
+
+
+class SampleOut(BaseModel):
+    """A real CFPB complaint a visitor can start from, with the product and issue the consumer chose."""
+
+    narrative: str
+    company: str | None = None
+    state: str | None = None
+    product: str
+    issue: str
 
 
 class ComplaintAccepted(BaseModel):
@@ -199,7 +209,14 @@ def submit_sample(
     return queue_complaint(conn, producer, complaint, sample["product"], sample["issue"])
 
 
-# Declared before /complaints/{complaint_id}, which would otherwise treat "recent" as an ID
+# Declared before /complaints/{complaint_id}, which would otherwise treat "samples" and "recent" as IDs
+@router.get("/complaints/samples", response_model=list[SampleOut])
+def get_samples() -> list[SampleOut]:
+    """A fixed handful of real complaints to start from, one per product where possible."""
+
+    return [SampleOut.model_validate(sample) for sample in example_samples()]
+
+
 @router.get("/complaints/recent", response_model=list[RecentComplaintOut])
 def get_recent_complaints(
     limit: int = Query(default=50, ge=1, le=200),

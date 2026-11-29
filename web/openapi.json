@@ -71,6 +71,27 @@
       }
     },
     "/complaints/samples": {
+      "get": {
+        "summary": "Get Samples",
+        "description": "A fixed handful of real complaints to start from, one per product where possible.",
+        "operationId": "get_samples_complaints_samples_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SampleOut"
+                  },
+                  "type": "array",
+                  "title": "Response Get Samples Complaints Samples Get"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "summary": "Submit Sample",
         "description": "Send a real CFPB complaint, picked at random, through the pipeline.\n\nIt counts towards the same hourly limit as POST /complaints. Its true product\nand issue are saved so the result can be checked, but are not returned.",
@@ -1080,6 +1101,52 @@
         ],
         "title": "ReviewQueueOut",
         "description": "One page of the review queue, and how many complaints are waiting in all."
+      },
+      "SampleOut": {
+        "properties": {
+          "narrative": {
+            "type": "string",
+            "title": "Narrative"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "product": {
+            "type": "string",
+            "title": "Product"
+          },
+          "issue": {
+            "type": "string",
+            "title": "Issue"
+          }
+        },
+        "type": "object",
+        "required": [
+          "narrative",
+          "product",
+          "issue"
+        ],
+        "title": "SampleOut",
+        "description": "A real CFPB complaint a visitor can start from, with the product and issue the consumer chose."
       },
       "StatsOut": {
         "properties": {
