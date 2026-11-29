@@ -58,6 +58,18 @@ export function matchesFilter(complaint: RecentComplaint, filter: FeedFilter): b
   return true;
 }
 
+/** The complaint that arrived most recently, whatever has happened to the others since. */
+export function newestArrival(complaints: RecentComplaint[]): RecentComplaint | undefined {
+  let newest: RecentComplaint | undefined;
+  for (const complaint of complaints) {
+    if (!newest || Date.parse(complaint.received_at) > Date.parse(newest.received_at)) {
+      newest = complaint;
+    }
+  }
+
+  return newest;
+}
+
 /** Changes each time the complaint takes another step. */
 export function progressOf(complaint: RecentComplaint): string {
   return stepsOf(complaint)

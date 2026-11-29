@@ -2,6 +2,9 @@ const percent = new Intl.NumberFormat("en-US", { style: "percent", maximumFracti
 const count = new Intl.NumberFormat("en-US");
 const decimal = new Intl.NumberFormat("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 });
 
+// In the visitor's own locale and time zone, which the server cannot know
+const time = new Intl.DateTimeFormat(undefined, { timeStyle: "medium" });
+
 export function formatPercent(value: number | null): string {
   return value === null ? "–" : percent.format(value);
 }
@@ -24,6 +27,10 @@ export function formatUsd(value: number): string {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   }).format(value);
+}
+
+export function formatTime(iso: string): string {
+  return time.format(new Date(iso));
 }
 
 export function formatDuration(ms: number | null): string {

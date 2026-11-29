@@ -4,18 +4,19 @@ import { MotionConfig } from "motion/react";
 import { useState } from "react";
 
 import type { RecentComplaint, Stats } from "@/lib/api";
-import { type FeedFilter, type LiveEvent, matchesFilter, progressOf } from "@/lib/live";
+import { type FeedFilter, type LiveEvent, matchesFilter, newestArrival, progressOf } from "@/lib/live";
 import { useLiveComplaints } from "@/lib/use-live-complaints";
 import { useStats } from "@/lib/use-stats";
 
-import { ComplaintFeed } from "./complaint-feed";
 import { ComplaintPanel } from "./complaint-panel";
 import { FeedFilters } from "./feed-filters";
 import { EVENT_EDGES, type EdgeId, PipelineDiagram } from "./pipeline-diagram";
 import { PipelineTotals } from "./pipeline-totals";
+import { RecentList } from "./recent-list";
+import { Spotlight } from "./spotlight";
 
-// Keeps the feed short enough to take in at a glance
-const FEED_SIZE = 8;
+// Keeps the list of earlier complaints short enough to take in at a glance
+const LIST_SIZE = 8;
 
 type Props = {
   initial: RecentComplaint[];
@@ -42,8 +43,10 @@ export function LiveFeed({ initial, initialStats }: Props) {
   const complaints = useLiveComplaints(initial, showEvent);
 
   const [filter, setFilter] = useState<FeedFilter>("all");
-  const shown = complaints.filter((complaint) => matchesFilter(complaint, filter)).slice(0, FEED_SIZE);
-  const empty = filter === "all" ? "No complaints yet. Send one below to start." : "None of the latest complaints match.";
+  const spotlight = newestArrival(complaints);
+  const shown = complaints
+    .filter((complaint) => complaint !== spotlight && matchesFilter(complaint, filter))
+    .slice(0, LIST_SIZE);
 
   const [openId, setOpenId] = useState<string | null>(null);
   const open = complaints.find((complaint) => complaint.complaint_id === openId);
@@ -58,16 +61,23 @@ export function LiveFeed({ initial, initialStats }: Props) {
 
       <h3 className="mt-10 text-lg font-semibold">Latest complaints</h3>
       <p className="mt-1 text-sm text-foreground/70">
-        The {FEED_SIZE} most recently active, filled in as each one moves through the pipeline. Select one for more
-        details.
+        The newest as it moves through the pipeline, then the ones before it. Select one for more details.
       </p>
 
       <div className="mt-4">
+        {spotlight ? (
+          <Spotlight complaint={spotlight} onOpen={setOpenId} />
+        ) : (
+          <p className="text-sm text-foreground/60">No complaints yet. Send one below to start.</p>
+        )}
+      </div>
+
+      <div className="mt-6">
         <FeedFilters filter={filter} onChange={setFilter} />
       </div>
 
-      <div className="mt-4">
-        <ComplaintFeed complaints={shown} empty={empty} onOpen={setOpenId} />
+      <div className="mt-3">
+        <RecentList complaints={shown} empty="None of the earlier complaints match." onOpen={setOpenId} />
       </div>
 
       <h3 className="mt-10 text-lg font-semibold">Pipeline so far</h3>

@@ -4,12 +4,9 @@ import { useId } from "react";
 
 import { UrgencyLabel } from "@/components/urgency-label";
 import type { Complaint } from "@/lib/api";
-import { formatDuration, formatPercent } from "@/lib/format";
+import { formatDuration, formatPercent, formatTime } from "@/lib/format";
 import { SOURCE_LABELS } from "@/lib/labels";
 import { timelineSteps } from "@/lib/timeline";
-
-// Shown only after a visitor acts, so it renders in the browser and times are in their own time zone
-const time = new Intl.DateTimeFormat(undefined, { timeStyle: "medium" });
 
 /** A complaint in full: its text, classification, summary and how long each step took. */
 export function ComplaintDetails({ complaint }: { complaint: Complaint }) {
@@ -82,7 +79,7 @@ export function ComplaintDetails({ complaint }: { complaint: Complaint }) {
                 "waiting"
               ) : (
                 <span className="text-foreground/70">
-                  at {time.format(new Date(step.at))}
+                  at {formatTime(step.at)}
                   {step.afterArrivalMs ? `, ${formatDuration(step.afterArrivalMs)} after arrival` : ""}
                 </span>
               )}

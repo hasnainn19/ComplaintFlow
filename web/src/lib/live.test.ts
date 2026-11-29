@@ -7,6 +7,7 @@ import {
   liveReducer,
   type LiveState,
   matchesFilter,
+  newestArrival,
   outcomeOf,
   progressOf,
   stepsOf,
@@ -210,5 +211,26 @@ describe("matchesFilter", () => {
 
   test("only complaints rated high urgency match high", () => {
     expect([decided, waiting, urgent].filter((complaint) => matchesFilter(complaint, "high"))).toEqual([urgent]);
+  });
+});
+
+describe("newestArrival", () => {
+  const complaint = (id: string, receivedAt: string): RecentComplaint => ({
+    complaint_id: id,
+    narrative_preview: "I was charged a late fee.",
+    source: "feed",
+    received_at: receivedAt,
+    status: "done",
+  });
+
+  test("picks the latest arrival, not the first in the list", () => {
+    const older = complaint("older", "2026-11-24T08:00:00Z");
+    const newer = complaint("newer", "2026-11-24T08:00:10Z");
+
+    expect(newestArrival([older, newer])).toBe(newer);
+  });
+
+  test("is undefined for no complaints", () => {
+    expect(newestArrival([])).toBeUndefined();
   });
 });
