@@ -61,7 +61,7 @@ export function LiveFeed({ initial, initialStats }: Props) {
 
       <h3 className="mt-10 text-lg font-semibold">Latest complaints</h3>
       <p className="mt-1 text-sm text-foreground/70">
-        The newest as it moves through the pipeline, then the ones before it. Select one for more details.
+        The newest complaints coming through the pipeline. Select one for more details.
       </p>
 
       <div className="mt-4">
