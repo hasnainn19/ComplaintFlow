@@ -46,7 +46,7 @@ def example_samples(count: int = EXAMPLE_COUNT) -> list[dict[str, Any]]:
 
 
 def sample_complaint(pool: list[dict[str, Any]] | None = None) -> tuple[ComplaintMessage, dict[str, Any]]:
-    """A random sample, from `pool` if given, as a new demo feed complaint with its own ID, and the sample it came from."""
+    """A random sample, from `pool` if given, as a new demo feed complaint, and the sample it came from."""
 
     sample = random.choice(pool or load_samples())
     now = datetime.now(timezone.utc)

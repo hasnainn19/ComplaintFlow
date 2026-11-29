@@ -7,9 +7,9 @@ Each time, picks a random complaint from data/samples.json, saves it as a new
 complaint with source "feed" and its true CFPB labels, and sends it to complaints.raw.
 Once an hour, deletes feed complaints older than FEED_RETENTION_DAYS, so the
 database does not keep growing. Repeated text reuses its earlier summary, so a
-sample costs an LLM call only while no summary of its text is kept. Once the feed and visitors have used
-half the day's LLM calls, it sends only samples that already have a summary, so
-visitors keep the rest.
+sample costs an LLM call only while no summary of its text is kept. Once the feed
+and visitors have used half the day's LLM calls, it sends only samples that
+already have a summary, so visitors keep the rest.
 """
 
 from __future__ import annotations
