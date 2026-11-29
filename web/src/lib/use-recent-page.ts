@@ -17,8 +17,16 @@ const AFTER_EVENT_MS = 500;
 /** A loaded page, with the page number and filter it was loaded for. */
 export type LoadedPage = RecentPage & { page: number; show: RecentFilter };
 
-/** One page of the most recently active complaints for a filter, reloaded as complaints move on. */
-export function useRecentPage(initial: LoadedPage, page: number, show: RecentFilter): LoadedPage {
+/**
+ * One page of the most recently active complaints for a filter, leaving out `exclude`,
+ * reloaded as complaints move on.
+ */
+export function useRecentPage(
+  initial: LoadedPage,
+  page: number,
+  show: RecentFilter,
+  exclude: string | undefined,
+): LoadedPage {
   const [recent, setRecent] = useState(initial);
   const [reloads, setReloads] = useState(0);
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -28,7 +36,7 @@ export function useRecentPage(initial: LoadedPage, page: number, show: RecentFil
 
     api
       .GET("/complaints/recent", {
-        params: { query: { limit: RECENT_PAGE_SIZE, offset: (page - 1) * RECENT_PAGE_SIZE, show } },
+        params: { query: { limit: RECENT_PAGE_SIZE, offset: (page - 1) * RECENT_PAGE_SIZE, show, exclude } },
       })
       .then(({ data }) => current && data && setRecent({ ...data, page, show }))
       // The page already shown stays until the next reload
@@ -38,7 +46,7 @@ export function useRecentPage(initial: LoadedPage, page: number, show: RecentFil
     return () => {
       current = false;
     };
-  }, [page, show, reloads]);
+  }, [page, show, exclude, reloads]);
 
   useEffect(() => () => clearTimeout(pending.current ?? undefined), []);
 

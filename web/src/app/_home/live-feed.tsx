@@ -32,15 +32,20 @@ export function LiveFeed({ initial, initialStats }: Props) {
   const [page, setPage] = useState(1);
   // Which way the list slides: 1 to a later page, -1 to an earlier one, 0 for a new filter
   const [direction, setDirection] = useState(0);
+  // The spotlight already shows the newest, so the list leaves it out
+  const exclude = spotlight?.complaint_id;
   const recent = useRecentPage(
-    { items: initial.items.slice(0, RECENT_PAGE_SIZE), total: initial.total, page: 1, show: "all" },
+    {
+      items: initial.items.filter((complaint) => complaint.complaint_id !== exclude).slice(0, RECENT_PAGE_SIZE),
+      total: exclude ? initial.total - 1 : initial.total,
+      page: 1,
+      show: "all",
+    },
     page,
     filter,
+    exclude,
   );
   const pages = Math.min(MAX_RECENT_PAGES, Math.max(1, Math.ceil(recent.total / RECENT_PAGE_SIZE)));
-
-  // The spotlight already shows the newest, so the list leaves it out
-  const shown = recent.items.filter((complaint) => complaint.complaint_id !== spotlight?.complaint_id);
 
   const changeFilter = (next: RecentFilter) => {
     setFilter(next);
@@ -72,7 +77,7 @@ export function LiveFeed({ initial, initialStats }: Props) {
 
       <div className="mt-3">
         <RecentList
-          complaints={shown}
+          complaints={recent.items}
           // Keyed by what was loaded, so the slide starts once the new page has arrived
           pageKey={`${recent.show}-${recent.page}`}
           direction={direction}
