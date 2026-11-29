@@ -8,7 +8,7 @@ export type LiveEvent =
 
 export const LIVE_EVENT_NAMES = ["received", "classified", "review", "enriched", "reviewed"] as const;
 
-/** Where a complaint has got to, as the Live feed describes it. */
+/** Where a complaint has got to, as the Live section describes it. */
 export type Outcome = "classifying" | "decided" | "waiting" | "reviewed";
 
 export function outcomeOf(complaint: RecentComplaint): Outcome {
@@ -23,28 +23,8 @@ export function outcomeOf(complaint: RecentComplaint): Outcome {
   return complaint.status === "done" ? "decided" : "classifying";
 }
 
-export type Step = { label: string; done: boolean };
-
-/** The steps a complaint takes, in order, and whether each has happened yet. */
-export function stepsOf(complaint: RecentComplaint): Step[] {
-  const outcome = outcomeOf(complaint);
-
-  const steps = [
-    { label: "Received", done: true },
-    { label: "Classified", done: outcome !== "classifying" },
-    { label: "Summarised", done: Boolean(complaint.enrichment) },
-  ];
-
-  // Only complaints the classifier was unsure about go to a person
-  if (outcome === "waiting" || outcome === "reviewed") {
-    steps.push({ label: "Reviewed", done: outcome === "reviewed" });
-  }
-
-  return steps;
-}
-
 /** Which of the earlier complaints the Live section lists; the API does the filtering. */
-export type FeedFilter = "all" | "waiting" | "high";
+export type RecentFilter = "all" | "waiting" | "high";
 
 /** The complaint that arrived most recently, whatever has happened to the others since. */
 export function newestArrival(complaints: RecentComplaint[]): RecentComplaint | undefined {
@@ -58,11 +38,9 @@ export function newestArrival(complaints: RecentComplaint[]): RecentComplaint | 
   return newest;
 }
 
-/** Changes each time the complaint takes another step. */
+/** Changes each time the complaint takes another step: classified, summarised, or decided by a reviewer. */
 export function progressOf(complaint: RecentComplaint): string {
-  return stepsOf(complaint)
-    .map((step) => (step.done ? "1" : "0"))
-    .join("");
+  return `${outcomeOf(complaint)}:${complaint.enrichment ? "summarised" : "unsummarised"}`;
 }
 
 type Progress = Partial<Pick<RecentComplaint, "status" | "result" | "enrichment">>;

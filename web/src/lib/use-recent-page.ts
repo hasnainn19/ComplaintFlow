@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { api, type RecentPage } from "./api";
-import type { FeedFilter } from "./live";
+import type { RecentFilter } from "./live";
 import { useLiveStream } from "./live-stream";
 
 export const RECENT_PAGE_SIZE = 10;
@@ -15,7 +15,7 @@ export const MAX_RECENT_PAGES = 99;
 const AFTER_EVENT_MS = 500;
 
 /** One page of the most recently active complaints for a filter, reloaded as complaints move on. */
-export function useRecentPage(initial: RecentPage, page: number, show: FeedFilter): RecentPage {
+export function useRecentPage(initial: RecentPage, page: number, show: RecentFilter): RecentPage {
   const [recent, setRecent] = useState(initial);
   const [reloads, setReloads] = useState(0);
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);

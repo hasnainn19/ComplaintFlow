@@ -9,7 +9,6 @@ import {
   newestArrival,
   outcomeOf,
   progressOf,
-  stepsOf,
 } from "./live";
 
 const RESULT = {
@@ -162,35 +161,18 @@ describe("outcomeOf", () => {
   });
 });
 
-describe("stepsOf", () => {
+describe("progressOf", () => {
   const at = "2026-11-24T08:00:00Z";
-  const labels = (complaint: RecentComplaint) => stepsOf(complaint).map((step) => step.label);
-  const done = (complaint: RecentComplaint) => stepsOf(complaint).filter((step) => step.done).length;
 
-  test("a decided complaint has three steps, filled in as they happen", () => {
-    const decided = stored("a", at, { status: "done", result: RESULT });
-
-    expect(labels(decided)).toEqual(["Received", "Classified", "Summarised"]);
-    expect(done(stored("a", at))).toBe(1);
-    expect(done(decided)).toBe(2);
-    expect(done({ ...decided, enrichment: ENRICHMENT })).toBe(3);
-  });
-
-  test("a complaint sent to review has a fourth step, done once a person decides", () => {
-    const waiting = stored("a", at, { status: "needs_review", result: RESULT, enrichment: ENRICHMENT });
-    const reviewed = { ...waiting, status: "done" as const, result: { ...RESULT, decided_by: "human" as const } };
-
-    expect(labels(waiting)).toEqual(["Received", "Classified", "Summarised", "Reviewed"]);
-    expect(done(waiting)).toBe(3);
-    expect(done(reviewed)).toBe(4);
-  });
-
-  test("progress changes with each step", () => {
+  test("changes when a complaint is classified, summarised and reviewed", () => {
     const queued = stored("a", at);
-    const decided = stored("a", at, { status: "done", result: RESULT });
+    const waiting = stored("a", at, { status: "needs_review", result: RESULT });
+    const summarised = { ...waiting, enrichment: ENRICHMENT };
+    const reviewed = { ...summarised, status: "done" as const, result: { ...RESULT, decided_by: "human" as const } };
 
-    expect(progressOf(queued)).not.toBe(progressOf(decided));
-    expect(progressOf(decided)).not.toBe(progressOf({ ...decided, enrichment: ENRICHMENT }));
+    const progress = [queued, waiting, summarised, reviewed].map(progressOf);
+
+    expect(new Set(progress).size).toBe(4);
   });
 });
 

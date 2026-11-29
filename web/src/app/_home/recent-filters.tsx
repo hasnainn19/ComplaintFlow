@@ -1,17 +1,17 @@
-import type { FeedFilter } from "@/lib/live";
+import type { RecentFilter } from "@/lib/live";
 
-const FILTERS: { value: FeedFilter; label: string }[] = [
+const FILTERS: { value: RecentFilter; label: string }[] = [
   { value: "all", label: "All" },
   { value: "waiting", label: "Waiting for review" },
   { value: "high", label: "High urgency" },
 ];
 
 type Props = {
-  filter: FeedFilter;
-  onChange: (filter: FeedFilter) => void;
+  filter: RecentFilter;
+  onChange: (filter: RecentFilter) => void;
 };
 
-export function FeedFilters({ filter, onChange }: Props) {
+export function RecentFilters({ filter, onChange }: Props) {
   return (
     <div role="group" aria-label="Show" className="flex flex-wrap gap-1 text-sm">
       {FILTERS.map(({ value, label }) => (

@@ -4,15 +4,15 @@ import { MotionConfig } from "motion/react";
 import { useState } from "react";
 
 import type { RecentPage, Stats } from "@/lib/api";
-import { type FeedFilter, newestArrival, progressOf } from "@/lib/live";
+import { newestArrival, progressOf, type RecentFilter } from "@/lib/live";
 import { useLiveComplaints } from "@/lib/use-live-complaints";
 import { MAX_RECENT_PAGES, RECENT_PAGE_SIZE, useRecentPage } from "@/lib/use-recent-page";
 import { useStats } from "@/lib/use-stats";
 
 import { ComplaintPanel } from "./complaint-panel";
-import { FeedFilters } from "./feed-filters";
 import { Pager } from "./pager";
 import { PipelineTotals } from "./pipeline-totals";
+import { RecentFilters } from "./recent-filters";
 import { RecentList } from "./recent-list";
 import { Spotlight } from "./spotlight";
 
@@ -28,7 +28,7 @@ export function LiveFeed({ initial, initialStats }: Props) {
   const complaints = useLiveComplaints(initial.items, refreshSoon);
   const spotlight = newestArrival(complaints);
 
-  const [filter, setFilter] = useState<FeedFilter>("all");
+  const [filter, setFilter] = useState<RecentFilter>("all");
   const [page, setPage] = useState(1);
   const recent = useRecentPage(
     { items: initial.items.slice(0, RECENT_PAGE_SIZE), total: initial.total },
@@ -40,13 +40,14 @@ export function LiveFeed({ initial, initialStats }: Props) {
   // The spotlight already shows the newest, so the list leaves it out
   const shown = recent.items.filter((complaint) => complaint.complaint_id !== spotlight?.complaint_id);
 
-  const changeFilter = (next: FeedFilter) => {
+  const changeFilter = (next: RecentFilter) => {
     setFilter(next);
     setPage(1);
   };
 
   const [openId, setOpenId] = useState<string | null>(null);
-  const open = complaints.find((complaint) => complaint.complaint_id === openId);
+  // A complaint opened from a later page may not be among the live ones, so the page is searched too
+  const open = [...complaints, ...recent.items].find((complaint) => complaint.complaint_id === openId);
 
   return (
     // Animations are skipped for visitors who ask their system for reduced motion
@@ -58,7 +59,7 @@ export function LiveFeed({ initial, initialStats }: Props) {
       )}
 
       <div className="mt-6">
-        <FeedFilters filter={filter} onChange={changeFilter} />
+        <RecentFilters filter={filter} onChange={changeFilter} />
       </div>
 
       <div className="mt-3">
