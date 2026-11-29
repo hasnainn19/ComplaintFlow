@@ -14,8 +14,11 @@ export const MAX_RECENT_PAGES = 99;
 // Events can arrive several at once; one reload shortly after covers them all
 const AFTER_EVENT_MS = 500;
 
+/** A loaded page, with the page number and filter it was loaded for. */
+export type LoadedPage = RecentPage & { page: number; show: RecentFilter };
+
 /** One page of the most recently active complaints for a filter, reloaded as complaints move on. */
-export function useRecentPage(initial: RecentPage, page: number, show: RecentFilter): RecentPage {
+export function useRecentPage(initial: LoadedPage, page: number, show: RecentFilter): LoadedPage {
   const [recent, setRecent] = useState(initial);
   const [reloads, setReloads] = useState(0);
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -27,7 +30,7 @@ export function useRecentPage(initial: RecentPage, page: number, show: RecentFil
       .GET("/complaints/recent", {
         params: { query: { limit: RECENT_PAGE_SIZE, offset: (page - 1) * RECENT_PAGE_SIZE, show } },
       })
-      .then(({ data }) => current && data && setRecent(data))
+      .then(({ data }) => current && data && setRecent({ ...data, page, show }))
       // The page already shown stays until the next reload
       .catch(() => {});
 

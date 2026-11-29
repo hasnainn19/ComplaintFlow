@@ -12,6 +12,10 @@ import { OutcomeBadge } from "./outcome-badge";
 
 type Props = {
   complaints: RecentComplaint[];
+  /** Changes with each page or filter, so the list slides to the new one. */
+  pageKey: string;
+  /** 1 slides in from the right, -1 from the left, 0 fades. */
+  direction: number;
   /** Shown when there are no complaints to list. */
   empty: string;
   onOpen: (complaintId: string) => void;
@@ -20,14 +24,18 @@ type Props = {
 // One column layout for the header and every row on wide screens
 const COLUMNS = "md:grid md:grid-cols-[6.5rem_minmax(0,1fr)_6rem_9rem_10.5rem] md:items-center md:gap-4";
 
-/** Earlier complaints as compact rows, most recently active first. */
-export function RecentList({ complaints, empty, onOpen }: Props) {
-  if (complaints.length === 0) {
-    return <p className="text-sm text-foreground/60">{empty}</p>;
-  }
+const SLIDE_PX = 48;
 
+const pageMotion = {
+  enter: (direction: number) => ({ opacity: 0, x: direction * SLIDE_PX }),
+  shown: { opacity: 1, x: 0 },
+  leave: (direction: number) => ({ opacity: 0, x: direction * -SLIDE_PX }),
+};
+
+/** Earlier complaints as compact rows, most recently active first, sliding sideways between pages. */
+export function RecentList({ complaints, pageKey, direction, empty, onOpen }: Props) {
   return (
-    <div className="text-sm">
+    <div className="overflow-hidden text-sm">
       <div aria-hidden className={`hidden border-b border-foreground/10 px-3 pb-2 text-xs text-foreground/50 ${COLUMNS}`}>
         <span>Received</span>
         <span>Classification</span>
@@ -36,22 +44,39 @@ export function RecentList({ complaints, empty, onOpen }: Props) {
         <span>Status</span>
       </div>
 
-      <ol className="divide-y divide-foreground/10">
-        <AnimatePresence initial={false}>
-          {complaints.map((complaint) => (
-            <motion.li
-              key={complaint.complaint_id}
-              layout="position"
-              initial={{ opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.25 }}
-            >
-              <Row complaint={complaint} onOpen={onOpen} />
-            </motion.li>
-          ))}
-        </AnimatePresence>
-      </ol>
+      <AnimatePresence mode="wait" initial={false} custom={direction}>
+        <motion.div
+          key={pageKey}
+          custom={direction}
+          variants={pageMotion}
+          initial="enter"
+          animate="shown"
+          exit="leave"
+          transition={{ duration: 0.2 }}
+        >
+          {complaints.length === 0 ? (
+            <p className="px-3 py-4 text-foreground/60">{empty}</p>
+          ) : (
+            <ol className="divide-y divide-foreground/10">
+              {/* Within a page, a complaint arriving live drops in from above */}
+              <AnimatePresence initial={false}>
+                {complaints.map((complaint) => (
+                  <motion.li
+                    key={complaint.complaint_id}
+                    layout="position"
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.25 }}
+                  >
+                    <Row complaint={complaint} onOpen={onOpen} />
+                  </motion.li>
+                ))}
+              </AnimatePresence>
+            </ol>
+          )}
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 }

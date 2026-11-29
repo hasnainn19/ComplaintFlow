@@ -30,8 +30,10 @@ export function LiveFeed({ initial, initialStats }: Props) {
 
   const [filter, setFilter] = useState<RecentFilter>("all");
   const [page, setPage] = useState(1);
+  // Which way the list slides: 1 to a later page, -1 to an earlier one, 0 for a new filter
+  const [direction, setDirection] = useState(0);
   const recent = useRecentPage(
-    { items: initial.items.slice(0, RECENT_PAGE_SIZE), total: initial.total },
+    { items: initial.items.slice(0, RECENT_PAGE_SIZE), total: initial.total, page: 1, show: "all" },
     page,
     filter,
   );
@@ -43,6 +45,12 @@ export function LiveFeed({ initial, initialStats }: Props) {
   const changeFilter = (next: RecentFilter) => {
     setFilter(next);
     setPage(1);
+    setDirection(0);
+  };
+
+  const changePage = (next: number) => {
+    setDirection(next > page ? 1 : -1);
+    setPage(next);
   };
 
   const [openId, setOpenId] = useState<string | null>(null);
@@ -63,12 +71,19 @@ export function LiveFeed({ initial, initialStats }: Props) {
       </div>
 
       <div className="mt-3">
-        <RecentList complaints={shown} empty="None of the earlier complaints match." onOpen={setOpenId} />
+        <RecentList
+          complaints={shown}
+          // Keyed by what was loaded, so the slide starts once the new page has arrived
+          pageKey={`${recent.show}-${recent.page}`}
+          direction={direction}
+          empty="None of the earlier complaints match."
+          onOpen={setOpenId}
+        />
       </div>
 
       {pages > 1 && (
         <div className="mt-4">
-          <Pager page={page} pages={pages} onChange={setPage} />
+          <Pager page={page} pages={pages} onChange={changePage} />
         </div>
       )}
 
