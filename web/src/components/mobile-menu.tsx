@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { LuMenu, LuX } from "react-icons/lu";
 
+import { ICON_BUTTON } from "./icon-button";
 import { RepoLink } from "./repo-link";
 import { NAV_LINKS } from "./site-nav";
 
@@ -37,7 +38,7 @@ export function MobileMenu() {
         aria-controls="mobile-menu"
         aria-label={label}
         title={label}
-        className="grid size-10 place-items-center rounded-md text-foreground/70 transition-colors hover:bg-foreground/5 hover:text-foreground"
+        className={ICON_BUTTON}
       >
         {open ? <LuX className="size-6" /> : <LuMenu className="size-6" />}
       </button>

@@ -4,6 +4,8 @@ import { useTheme } from "next-themes";
 import { useSyncExternalStore } from "react";
 import { LuMoon, LuSun } from "react-icons/lu";
 
+import { ICON_BUTTON } from "./icon-button";
+
 const subscribe = () => () => {};
 
 /** False during server rendering and hydration, true once running in the browser. */
@@ -25,7 +27,7 @@ export function ThemeToggle() {
       onClick={() => setTheme(isDark ? "light" : "dark")}
       aria-label={label}
       title={label}
-      className="grid size-10 place-items-center rounded-md text-foreground/70 transition-colors hover:bg-foreground/5 hover:text-foreground"
+      className={ICON_BUTTON}
     >
       {hasMounted && (isDark ? <LuSun className="size-6" /> : <LuMoon className="size-6" />)}
     </button>
