@@ -44,10 +44,10 @@ export function ComplaintDetails({ complaint }: { complaint: Complaint }) {
             <dt className="text-foreground/60">Decided by</dt>
             <dd>
               {result.decided_by === "human"
-                ? "A person"
+                ? "Reviewer"
                 : complaint.status === "needs_review"
-                  ? "Waiting for a person (the classifier was unsure)"
-                  : "The classifier"}
+                  ? "Waiting for a reviewer"
+                  : "Classifier"}
             </dd>
           </dl>
         ) : (
