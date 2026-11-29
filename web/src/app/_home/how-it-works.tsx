@@ -12,8 +12,8 @@ const STEPS: { title: string; body: ReactNode }[] = [
     title: "Intake",
     body: (
       <>
-        Complaints come from the Try it box or from the demo feed, which sends a real CFPB complaint every 10
-        seconds. A FastAPI service saves each one to PostgreSQL, publishes it to the Kafka topic{" "}
+        Complaints come from the Try it box or from the demo feed, which sends a real CFPB complaint every minute.
+        A FastAPI service saves each one to PostgreSQL, publishes it to the Kafka topic{" "}
         <Code>complaints.raw</Code> and replies straight away.
       </>
     ),

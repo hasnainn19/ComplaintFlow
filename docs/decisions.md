@@ -2,6 +2,10 @@
 
 Every change to a "starting value" from the spec's Decisions table, and every answered open question, gets a dated entry here: what changed and why. Newest first.
 
+## 2026-11-28
+
+- **The demo feed sends a complaint every minute instead of every 10 seconds** (`FEED_INTERVAL_SECONDS`). A new complaint every 10 seconds was more than a visitor can follow, and once a minute still keeps the Live section moving. Kept for 7 days, its complaints now peak at about 10,000 rows instead of 60,000.
+
 ## 2026-11-27
 
 - **The backend runs on one Oracle Cloud Ampere A1 VM, and the site on Vercel** (supersedes the spec's starting value of Render or AWS for the API and workers). Oracle's Always Free tier currently allows 2 OCPUs and 12 GB of memory across A1 VMs, which holds the whole stack (about 2.1 GiB) at no cost and with no sleep after inactivity, so the site needs no "waking up" notice. The site is at `complaintflow.hasnainn.dev` and the API will be at `api.complaintflow.hasnainn.dev`; both DNS records are on Cloudflare with the proxy off, so Vercel and Caddy each get their own certificate and the event stream is not routed through Cloudflare's proxy.

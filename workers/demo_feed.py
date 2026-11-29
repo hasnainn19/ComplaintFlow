@@ -1,4 +1,4 @@
-"""Send a real complaint through the pipeline every few seconds, so the demo site always shows activity.
+"""Send a real complaint through the pipeline at a steady interval, so the demo site always shows activity.
 
 Usage (from the project root, with Docker running):
     uv run python -m workers.demo_feed

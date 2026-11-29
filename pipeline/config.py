@@ -49,7 +49,7 @@ class Settings(BaseSettings):
     llm_daily_cap: int = 500
     try_it_limit_per_hour: int = 10
     # Demo feed: seconds between samples, and days its complaints are kept
-    feed_interval_seconds: float = 10.0
+    feed_interval_seconds: float = 60.0
     feed_retention_days: int = 7
 
     @property
