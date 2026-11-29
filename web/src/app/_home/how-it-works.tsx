@@ -13,8 +13,7 @@ const STEPS: { title: string; body: ReactNode }[] = [
     body: (
       <>
         Complaints come from the Try it box or from the demo feed, which sends a real CFPB complaint every minute.
-        A FastAPI service saves each one to PostgreSQL, publishes it to the Kafka topic{" "}
-        <Code>complaints.raw</Code> and replies straight away.
+        A FastAPI service saves each one to PostgreSQL, publishes it to Kafka and replies straight away.
       </>
     ),
   },
@@ -27,7 +26,7 @@ const STEPS: { title: string; body: ReactNode }[] = [
           ModernBERT
         </ExternalLink>{" "}
         model, trained on 97,407 past complaints, picks one of the 85 product and issue pairs that consumers chose
-        when filing. It runs as an ONNX model on the CPU and answers in a fraction of a second.
+        when filing. It runs on the CPU and answers in a fraction of a second.
       </>
     ),
   },
@@ -128,8 +127,4 @@ export function HowItWorks() {
       </ul>
     </section>
   );
-}
-
-function Code({ children }: { children: ReactNode }) {
-  return <code className="rounded bg-foreground/[0.06] px-1 py-0.5 font-mono text-xs">{children}</code>;
 }
