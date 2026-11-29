@@ -20,7 +20,8 @@ export function Intro() {
       </p>
 
       <p className="mt-4 text-sm text-foreground/70">
-        Built by Hasnain Naqvi · <ProfileLink href={PROJECT_LINKS.github}>GitHub</ProfileLink> ·{" "}
+        Built by Hasnain Naqvi · <ProfileLink href={PROJECT_LINKS.portfolio}>Portfolio</ProfileLink> ·{" "}
+        <ProfileLink href={PROJECT_LINKS.github}>GitHub</ProfileLink> ·{" "}
         <ProfileLink href={PROJECT_LINKS.linkedin}>LinkedIn</ProfileLink>
       </p>
 

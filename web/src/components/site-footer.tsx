@@ -4,6 +4,7 @@ import { ExternalLink } from "./external-link";
 
 const FOOTER_LINKS = [
   { href: PROJECT_LINKS.repository, label: "Source code" },
+  { href: PROJECT_LINKS.portfolio, label: "Portfolio" },
   { href: PROJECT_LINKS.github, label: "GitHub" },
   { href: PROJECT_LINKS.linkedin, label: "LinkedIn" },
 ];
