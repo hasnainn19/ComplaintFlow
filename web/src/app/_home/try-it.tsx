@@ -193,10 +193,7 @@ function Followed({ complaintId }: { complaintId: string }) {
 
   return (
     <div className="rounded-xl border border-foreground/10 p-5 text-sm">
-      <p className="font-mono text-xs text-foreground/60">{complaintId}</p>
-      <div className="mt-3">
-        {complaint ? <ComplaintDetails complaint={complaint} /> : <p className="text-foreground/60">Queued…</p>}
-      </div>
+      {complaint ? <ComplaintDetails complaint={complaint} /> : <p className="text-foreground/60">Queued…</p>}
     </div>
   );
 }
