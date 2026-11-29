@@ -162,3 +162,7 @@ Every choice and changed setting is logged, with its reasons and numbers, in [`d
 ## Data
 
 [CFPB Consumer Complaint Database](https://www.consumerfinance.gov/data-research/consumer-complaints/), complaints with published text received from January to July 2026. The CFPB publishes complaint text only with the consumer's consent and after removing personal information.
+
+## License
+
+The code is under the [MIT License](LICENSE).
