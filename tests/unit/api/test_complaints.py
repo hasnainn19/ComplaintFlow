@@ -10,6 +10,7 @@ import pytest
 from api import dependencies, main, models
 from api.routes import complaints
 from pipeline import samples
+from scripts.make_samples import SAMPLE_COUNT
 from pipeline.db import ComplaintView
 from pipeline.schemas import ComplaintMessage, ResultRecord
 
@@ -297,7 +298,7 @@ def test_samples_share_the_hourly_limit_with_submissions(make_app, monkeypatch):
 def test_every_sample_is_a_valid_complaint_with_its_labels():
     every_sample = samples.load_samples()
 
-    assert len(every_sample) == 200
+    assert len(every_sample) == SAMPLE_COUNT
     for sample in every_sample:
         complaints.ComplaintIn(narrative=sample["narrative"], company=sample["company"], state=sample["state"])
         assert sample["product"] and sample["issue"]
