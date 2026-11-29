@@ -1,4 +1,9 @@
 import Link from "next/link";
+import { FaGithub } from "react-icons/fa6";
+
+import { PROJECT_LINKS } from "@/lib/links";
+
+import { ExternalLink } from "./external-link";
 
 // Sections of the home page, then pages of their own
 const LINKS = [
@@ -13,7 +18,7 @@ const LINKS = [
 export function SiteNav() {
   return (
     <nav aria-label="Main">
-      <ul className="flex flex-wrap text-base sm:gap-1">
+      <ul className="flex flex-wrap items-center text-base sm:gap-1">
         {LINKS.map(({ href, label }) => (
           <li key={href}>
             <Link
@@ -24,6 +29,16 @@ export function SiteNav() {
             </Link>
           </li>
         ))}
+        <li>
+          <ExternalLink
+            href={PROJECT_LINKS.repository}
+            aria-label="Source code on GitHub"
+            title="Source code on GitHub"
+            className="grid size-10 place-items-center rounded-md text-foreground/70 transition-colors hover:bg-foreground/5 hover:text-foreground"
+          >
+            <FaGithub className="size-6" />
+          </ExternalLink>
+        </li>
       </ul>
     </nav>
   );
