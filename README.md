@@ -105,7 +105,7 @@ The training script's tests need PyTorch, which is in the optional `training` gr
 uv run --group training pytest tests/unit/test_train_classifier.py
 ```
 
-GitHub Actions runs the unit and integration tests on every push to `main` and every pull request. It also downloads the classifier (cached by its pinned revision) and runs it on a 200-complaint sample, failing if accuracy drops more than 2 points below the saved evaluation run or if fewer than 98% of answers match it.
+GitHub Actions runs the unit and integration tests on every push to `main` and every pull request. It also runs an evaluation check: it downloads the classifier (cached by its pinned revision), scores it on a 200-complaint sample, and fails if accuracy drops more than 2 points below the saved evaluation run or if fewer than 98% of answers match it. This was tested in [PR #1](https://github.com/hasnainn19/ComplaintFlow/pull/1) - it cut every complaint to 16 tokens, and the check failed on all three counts, ensuring changes that degrade the model's performance are not passed through.
 
 ## Training the classifier
 
