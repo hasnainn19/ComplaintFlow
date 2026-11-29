@@ -1,6 +1,6 @@
 # ComplaintFlow demo site
 
-The website for [ComplaintFlow](../README.md): a live view of the pipeline, a page to try it, the evaluation results and the review queue. Built with Next.js (App Router), TypeScript and Tailwind CSS.
+The website for [ComplaintFlow](../README.md): a home page with the live pipeline, a box to try it, how it works and the model evaluations, and a page for the review queue. Built with Next.js (App Router), TypeScript and Tailwind CSS.
 
 ## Running it
 
