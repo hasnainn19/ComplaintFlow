@@ -25,9 +25,9 @@ export function ThemeToggle() {
       onClick={() => setTheme(isDark ? "light" : "dark")}
       aria-label={label}
       title={label}
-      className="grid size-9 place-items-center rounded-md text-foreground/70 transition-colors hover:bg-foreground/5 hover:text-foreground"
+      className="grid size-10 place-items-center rounded-md text-foreground/70 transition-colors hover:bg-foreground/5 hover:text-foreground"
     >
-      {hasMounted && (isDark ? <LuSun className="size-5" /> : <LuMoon className="size-5" />)}
+      {hasMounted && (isDark ? <LuSun className="size-6" /> : <LuMoon className="size-6" />)}
     </button>
   );
 }

@@ -9,7 +9,7 @@ export function SiteHeader() {
     <header className="sticky top-0 z-10 border-b border-foreground/10 bg-background/90 backdrop-blur">
       <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-4 gap-y-3 px-6 py-4">
         <div className="flex items-center gap-3">
-          <Link href="/" className="font-semibold tracking-tight">
+          <Link href="/" className="text-2xl font-semibold tracking-tight">
             ComplaintFlow
           </Link>
           <ConnectionStatus />

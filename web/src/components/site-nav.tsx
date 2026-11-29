@@ -13,7 +13,7 @@ const LINKS = [
 export function SiteNav() {
   return (
     <nav aria-label="Main">
-      <ul className="flex flex-wrap text-sm sm:gap-1">
+      <ul className="flex flex-wrap text-base sm:gap-1">
         {LINKS.map(({ href, label }) => (
           <li key={href}>
             <Link

@@ -16,11 +16,11 @@ export function ConnectionStatus() {
   const { label, dot, ping } = STYLES[connection];
 
   return (
-    <p role="status" className="flex items-center gap-2 text-xs font-medium text-foreground/80">
-      <span aria-hidden className="relative flex size-2.5">
+    <p role="status" className="flex items-center gap-2 text-sm font-medium text-foreground/80">
+      <span aria-hidden className="relative flex size-3">
         {/* A ring that grows and fades from the dot while the site is trying to connect */}
         {ping && <span className={`absolute size-full rounded-full opacity-75 motion-safe:animate-ping ${dot}`} />}
-        <span className={`relative size-2.5 rounded-full ${dot}`} />
+        <span className={`relative size-3 rounded-full ${dot}`} />
       </span>
       {label}
     </p>
