@@ -4,7 +4,7 @@ const CFPB_DATABASE = "https://www.consumerfinance.gov/data-research/consumer-co
 
 const DISCLAIMERS = [
   "The right answers are the product and issue each consumer picked when filing, so some are wrong or ambiguous, and accuracy is measured against those choices.",
-  "Summaries and urgency come from the LLM and are not measured; doing so would need complaints labelled by hand.",
+  "Summaries and urgency come from the LLM and are not measured; doing so would need thousands of complaints labelled by hand, which is very time-consuming and was left out of this demo.",
   "The complaints end in July 2026, so the model has not seen anything newer.",
   "It is a demonstration, not a tool for deciding real complaints. Anything sent with Try it appears on this page for everyone.",
 ];
