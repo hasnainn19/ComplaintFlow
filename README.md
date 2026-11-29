@@ -2,7 +2,7 @@
 
 An AI complaint-triage pipeline built on real US consumer complaints about financial products, published by the Consumer Financial Protection Bureau (CFPB). Each complaint flows through Kafka to a fine-tuned transformer classifier that picks its product and issue; answers the classifier is unsure about go to a person for review, and an LLM writes a short summary and an urgency for every complaint. Every classification is measured against the CFPB's own labels.
 
-**Live demo:** [complaintflow.hasnainn.dev](https://complaintflow.hasnainn.dev): complaints moving through the pipeline as they arrive, a box to send your own, and the evaluation results.
+**Live demo:** [complaintflow.hasnainn.dev](https://complaintflow.hasnainn.dev)
 
 ## How it works
 
