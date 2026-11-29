@@ -72,7 +72,7 @@ npm run dev
 
 The site is at http://localhost:3000. Reviewing complaints needs `REVIEW_DEMO_PASSWORD` set in the root `.env`.
 
-To replay real complaints, download the CFPB narratives archive into `data/raw/` (see [`data/README.md`](data/README.md)), then:
+To replay real complaints, download the [CFPB narratives archive](https://www.consumerfinance.gov/foia-requests/foia-electronic-reading-room/cfpb-consumer-complaint-database-narratives-archive/) into `data/raw/` (see [`data/README.md`](data/README.md)), then:
 
 ```
 uv run python -m scripts.prepare_data
