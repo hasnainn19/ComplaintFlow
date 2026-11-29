@@ -9,6 +9,7 @@ const LINKS = [
   { href: "/#try", label: "Try it" },
   { href: "/#how-it-works", label: "How it works" },
   { href: "/#results", label: "Results" },
+  { href: "/#about", label: "About" },
   { href: "/review", label: "Review" },
 ] as const;
 
@@ -16,7 +17,7 @@ export function SiteNav() {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Main">
+    <nav aria-label="Main" className="overflow-x-auto">
       <ul className="flex text-sm sm:gap-1">
         {LINKS.map(({ href, label }) => {
           const active = pathname === href;
