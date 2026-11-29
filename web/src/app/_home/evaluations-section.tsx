@@ -27,8 +27,8 @@ export function EvaluationsSection() {
           Approaches compared
         </h3>
         <p className="mt-1 max-w-3xl text-sm text-foreground/70">
-          Each approach chose a product and an issue for the same held-out CFPB complaints, which none of
-          them saw while being built.
+          Each approach chose a product and an issue for complaints from a separate test set, withheld for
+          evaluation.
         </p>
 
         <div className="mt-4">
