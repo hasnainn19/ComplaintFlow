@@ -4,10 +4,10 @@ import type { Connection } from "@/lib/connection";
 import { useLiveStream } from "@/lib/live-stream";
 
 const STYLES: Record<Connection, { label: string; dot: string; ping: boolean }> = {
-  connecting: { label: "Connecting", dot: "bg-amber-500", ping: true },
-  live: { label: "Live", dot: "bg-green-600", ping: false },
-  reconnecting: { label: "Reconnecting", dot: "bg-amber-500", ping: true },
-  offline: { label: "Offline", dot: "bg-red-600", ping: false },
+  connecting: { label: "Connecting", dot: "bg-warning", ping: true },
+  live: { label: "Live", dot: "bg-good", ping: false },
+  reconnecting: { label: "Reconnecting", dot: "bg-warning", ping: true },
+  offline: { label: "Offline", dot: "bg-critical", ping: false },
 };
 
 /** A dot and a word for the site's connection to the live stream. */

@@ -12,6 +12,11 @@
   --chart-grid: #e5e5e5;
   --chart-axis: #d4d4d4;
   --chart-label: #737373;
+
+  /* Status: one red, amber and green for urgency, review and connection, each beside a label */
+  --critical: #dc2626;
+  --warning: #d97706;
+  --good: #16a34a;
 }
 
 @theme inline {
@@ -19,6 +24,9 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --color-critical: var(--critical);
+  --color-warning: var(--warning);
+  --color-good: var(--good);
 }
 
 .dark {
@@ -30,6 +38,11 @@
   --chart-grid: #262626;
   --chart-axis: #404040;
   --chart-label: #a3a3a3;
+
+  /* A step lighter, so the red stays readable as text on the dark background */
+  --critical: #ef4444;
+  --warning: #f59e0b;
+  --good: #22c55e;
 }
 
 body {

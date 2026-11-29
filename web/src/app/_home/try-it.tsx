@@ -80,10 +80,10 @@ export function TryIt({ examples }: { examples: Promise<Sample[]> }) {
             placeholder="Describe what happened with a bank, lender, card or debt collector."
             aria-invalid={Boolean(errors.narrative)}
             aria-describedby={errors.narrative ? "narrative-error" : undefined}
-            className="mt-1 w-full rounded-lg border border-foreground/20 aria-invalid:border-[#d03b3b] bg-background p-3 text-sm"
+            className="mt-1 w-full rounded-lg border border-foreground/20 aria-invalid:border-critical bg-background p-3 text-sm"
           />
           {errors.narrative && (
-            <p id="narrative-error" className="mt-1 text-sm text-[#d03b3b]">
+            <p id="narrative-error" className="mt-1 text-sm text-critical">
               {errors.narrative}
             </p>
           )}
@@ -105,10 +105,10 @@ export function TryIt({ examples }: { examples: Promise<Sample[]> }) {
               defaultValue={values.company}
               aria-invalid={Boolean(errors.company)}
               aria-describedby={errors.company ? "company-error" : undefined}
-              className="mt-1 w-full rounded-lg border border-foreground/20 aria-invalid:border-[#d03b3b] bg-background p-2 text-sm"
+              className="mt-1 w-full rounded-lg border border-foreground/20 aria-invalid:border-critical bg-background p-2 text-sm"
             />
             {errors.company && (
-              <p id="company-error" className="mt-1 text-sm text-[#d03b3b]">
+              <p id="company-error" className="mt-1 text-sm text-critical">
                 {errors.company}
               </p>
             )}
@@ -127,10 +127,10 @@ export function TryIt({ examples }: { examples: Promise<Sample[]> }) {
               defaultValue={values.state}
               aria-invalid={Boolean(errors.state)}
               aria-describedby={errors.state ? "state-error" : undefined}
-              className="mt-1 w-full rounded-lg border border-foreground/20 aria-invalid:border-[#d03b3b] bg-background p-2 text-sm uppercase"
+              className="mt-1 w-full rounded-lg border border-foreground/20 aria-invalid:border-critical bg-background p-2 text-sm uppercase"
             />
             {errors.state && (
-              <p id="state-error" className="mt-1 text-sm text-[#d03b3b]">
+              <p id="state-error" className="mt-1 text-sm text-critical">
                 {errors.state}
               </p>
             )}
@@ -165,7 +165,7 @@ export function TryIt({ examples }: { examples: Promise<Sample[]> }) {
   );
 }
 
-const NOTICE = "rounded-md border-l-2 border-amber-500 bg-amber-500/10 px-3 py-2 text-sm text-foreground/80";
+const NOTICE = "rounded-md border-l-2 border-warning bg-warning/10 px-3 py-2 text-sm text-foreground/80";
 
 function Notice({ outcome, connection }: { outcome: Outcome | null; connection: Connection }) {
   if (connection === "reconnecting" || connection === "offline") {

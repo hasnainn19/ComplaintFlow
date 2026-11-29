@@ -7,9 +7,9 @@ export const SOURCE_LABELS: Record<string, string> = {
 
 // Urgency wears a status colour, always beside its label so colour never carries it alone
 export const URGENCY_STYLES = {
-  high: { label: "High urgency", dot: "bg-[#d03b3b]" },
-  medium: { label: "Medium urgency", dot: "bg-[#fab219]" },
-  low: { label: "Low urgency", dot: "bg-[#0ca30c]" },
+  high: { label: "High urgency", dot: "bg-critical" },
+  medium: { label: "Medium urgency", dot: "bg-warning" },
+  low: { label: "Low urgency", dot: "bg-good" },
 } as const;
 
 export type Urgency = keyof typeof URGENCY_STYLES;
