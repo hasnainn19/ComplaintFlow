@@ -22,10 +22,12 @@ def load_samples() -> list[dict[str, Any]]:
     return json.loads(SAMPLES_FILE.read_text(encoding="utf-8"))
 
 
-def sample_complaint(source: Literal["sample", "feed"]) -> tuple[ComplaintMessage, dict[str, Any]]:
-    """A random sample as a new complaint with its own ID, and the sample it came from."""
+def sample_complaint(
+    source: Literal["sample", "feed"], pool: list[dict[str, Any]] | None = None
+) -> tuple[ComplaintMessage, dict[str, Any]]:
+    """A random sample, from `pool` if given, as a new complaint with its own ID, and the sample it came from."""
 
-    sample = random.choice(load_samples())
+    sample = random.choice(pool or load_samples())
     now = datetime.now(timezone.utc)
 
     complaint = ComplaintMessage(

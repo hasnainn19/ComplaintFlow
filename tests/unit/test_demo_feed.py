@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pipeline import samples
+from pipeline.db import narrative_hash
 from pipeline.schemas import ComplaintMessage
 from workers import demo_feed
 
@@ -56,3 +57,26 @@ def test_the_feed_saves_a_sample_with_its_labels_and_sends_it(monkeypatch):
     [(topic, key, value)] = producer.sent
     assert (topic, key) == ("complaints.raw", complaint_id.encode())
     assert ComplaintMessage.model_validate_json(value).complaint_id == complaint_id
+
+
+OTHER = {**SAMPLE, "narrative": "My card was declined abroad even though I had told the bank I was travelling."}
+
+
+def test_the_feed_chooses_from_every_sample_while_under_half_the_daily_calls():
+    assert demo_feed.feed_pool([SAMPLE, OTHER], calls_today=249, daily_cap=500, summarised=set()) == [SAMPLE, OTHER]
+
+
+def test_past_half_the_daily_calls_the_feed_sends_only_samples_with_a_summary():
+    summarised = {narrative_hash(SAMPLE["narrative"])}
+
+    assert demo_feed.feed_pool([SAMPLE, OTHER], calls_today=250, daily_cap=500, summarised=summarised) == [SAMPLE]
+
+
+def test_with_no_summaries_yet_the_feed_still_sends_something():
+    assert demo_feed.feed_pool([SAMPLE, OTHER], calls_today=400, daily_cap=500, summarised=set()) == [SAMPLE, OTHER]
+
+
+def test_a_sample_comes_from_the_given_pool():
+    _, sample = samples.sample_complaint("feed", [OTHER])
+
+    assert sample == OTHER

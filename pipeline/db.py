@@ -253,6 +253,20 @@ def find_enrichment_for_text(conn: psycopg.Connection, text_hash: str) -> Enrich
     return EnrichmentRecord.model_validate(row) if row else None
 
 
+def summarised_texts(conn: psycopg.Connection, text_hashes: list[str]) -> set[str]:
+    """Which of these complaint texts have an LLM-made summary that a new copy would reuse."""
+
+    rows = conn.execute(
+        """
+        SELECT DISTINCT narrative_hash FROM enrichments
+        WHERE input_tokens > 0 AND narrative_hash = ANY(%s)
+        """,
+        (text_hashes,),
+    ).fetchall()
+
+    return {row["narrative_hash"] for row in rows}
+
+
 def llm_calls_today(conn: psycopg.Connection) -> int:
     """How many enrichments since midnight UTC came from an LLM call, rather than a reused answer."""
 

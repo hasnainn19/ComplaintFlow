@@ -6,36 +6,77 @@ Usage (from the project root, with Docker running):
 Each time, picks a random complaint from data/samples.json, saves it as a new
 complaint with source "feed" and its true CFPB labels, and sends it to complaints.raw.
 Once an hour, deletes feed complaints older than FEED_RETENTION_DAYS, so the
-database does not keep growing. Repeated text reuses its earlier summary, so after
-the first pass through the samples the feed makes no LLM calls.
+database does not keep growing. Repeated text reuses its earlier summary, so a
+sample costs an LLM call only while no summary of its text is kept. Once the feed and visitors have used
+half the day's LLM calls, it sends only samples that already have a summary, so
+visitors keep the rest.
 """
 
 from __future__ import annotations
 
 import logging
 import time
+from typing import Any
 
 import psycopg
 from confluent_kafka import Producer
 
 from pipeline.config import Settings, get_settings
-from pipeline.db import connect, delete_old_feed, insert_complaint
+from pipeline.db import (
+    connect,
+    delete_old_feed,
+    insert_complaint,
+    llm_calls_today,
+    narrative_hash,
+    summarised_texts,
+)
 from pipeline.kafka import TOPIC_RAW, make_producer, send
 from pipeline.logs import setup_logging
-from pipeline.samples import sample_complaint
+from pipeline.samples import load_samples, sample_complaint
 from pipeline.shutdown import StopRequest
 from workers.common import reconnect
 
 NAME = "demo-feed"
 CLEANUP_EVERY_SECONDS = 3600
 
+# Past this share of the day's LLM calls, the feed sends only samples that cost no call
+FEED_LLM_CALL_SHARE = 0.5
+
 log = logging.getLogger("demo_feed")
 
 
-def feed_once(conn: psycopg.Connection, producer: Producer) -> str:
-    """Save and send one random sample as a new complaint. Returns its ID."""
+def feed_pool(
+    samples: list[dict[str, Any]], calls_today: int, daily_cap: int, summarised: set[str]
+) -> list[dict[str, Any]]:
+    """The samples to choose from: all of them while under the feed's share of the day's LLM calls,
+    then only those with a summary to reuse, or all of them again if none has one yet."""
 
-    complaint, sample = sample_complaint("feed")
+    if calls_today < daily_cap * FEED_LLM_CALL_SHARE:
+        return samples
+
+    reusable = [sample for sample in samples if narrative_hash(sample["narrative"]) in summarised]
+
+    return reusable or samples
+
+
+def choose_pool(conn: psycopg.Connection, settings: Settings) -> list[dict[str, Any]]:
+    """The samples the feed may send next, given the LLM calls already made today."""
+
+    samples = load_samples()
+    calls = llm_calls_today(conn)
+
+    # The summaries only matter once past the feed's share, so they are only looked up then
+    summarised = set()
+    if calls >= settings.llm_daily_cap * FEED_LLM_CALL_SHARE:
+        summarised = summarised_texts(conn, [narrative_hash(sample["narrative"]) for sample in samples])
+
+    return feed_pool(samples, calls, settings.llm_daily_cap, summarised)
+
+
+def feed_once(conn: psycopg.Connection, producer: Producer, pool: list[dict[str, Any]] | None = None) -> str:
+    """Save and send one random sample, from `pool` if given, as a new complaint. Returns its ID."""
+
+    complaint, sample = sample_complaint("feed", pool)
 
     insert_complaint(conn, complaint, true_product=sample["product"], true_issue=sample["issue"])
     send(producer, TOPIC_RAW, complaint.complaint_id, complaint)
@@ -72,7 +113,7 @@ def run(settings: Settings | None = None) -> None:
                     log.info("Deleted %s feed complaints older than %s days", delete_old_feed(conn, days), days)
                     next_cleanup = time.monotonic() + CLEANUP_EVERY_SECONDS
 
-                log.info("Sent %s", feed_once(conn, producer))
+                log.info("Sent %s", feed_once(conn, producer, choose_pool(conn, settings)))
             except Exception:
                 # Postgres or Kafka is down; the next complaint tries again
                 log.exception("Could not send a complaint")

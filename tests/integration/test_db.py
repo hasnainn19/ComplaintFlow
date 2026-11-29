@@ -151,6 +151,20 @@ def test_an_llm_made_enrichment_is_found_by_its_text(conn):
     assert db.find_enrichment_for_text(conn, db.narrative_hash("other text")) is None
 
 
+def test_only_llm_made_summaries_count_as_summarised_texts(conn):
+    db.insert_complaint(conn, make_complaint("a"))
+    db.insert_complaint(conn, make_complaint("b"))
+    db.insert_enrichment(conn, make_enrichment("b", input_tokens=0))  # a reused copy alone cannot be reused
+    text = make_enrichment().narrative_hash
+    other = db.narrative_hash("other text")
+
+    assert db.summarised_texts(conn, [text, other]) == set()
+
+    db.insert_enrichment(conn, make_enrichment("a"))
+
+    assert db.summarised_texts(conn, [text, other]) == {text}
+
+
 def test_only_llm_calls_count_towards_today(conn):
     for complaint_id, tokens in [("a", 300), ("b", 300), ("c", 0)]:
         db.insert_complaint(conn, make_complaint(complaint_id))

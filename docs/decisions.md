@@ -4,6 +4,7 @@ Every change to a "starting value" from the spec's Decisions table, and every an
 
 ## 2026-11-28
 
+- **The demo feed draws from 1,000 samples instead of 200, and leaves visitors at least half the day's LLM calls.** 200 samples repeated too often to look like a live stream. Each new sample text costs one LLM call before its summary can be reused, so a larger pool would otherwise use up the daily cap while it fills. Once half the day's calls are used (`FEED_LLM_CALL_SHARE` in `workers/demo_feed.py`), the feed sends only samples that already have a summary, so visitors always keep at least 250 calls; if none has one yet, it sends any sample, which is summarised while the day's calls last. At once a minute, the pool fills in over about four days.
 - **The demo feed sends a complaint every minute instead of every 10 seconds** (`FEED_INTERVAL_SECONDS`). A new complaint every 10 seconds was more than a visitor can follow, and once a minute still keeps the Live section moving. Kept for 7 days, its complaints now peak at about 10,000 rows instead of 60,000.
 
 ## 2026-11-27
