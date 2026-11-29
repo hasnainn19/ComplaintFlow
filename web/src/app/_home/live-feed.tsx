@@ -40,18 +40,11 @@ export function LiveFeed({ initial, initialStats }: Props) {
   return (
     // Animations are skipped for visitors who ask their system for reduced motion
     <MotionConfig reducedMotion="user">
-      <h3 className="text-lg font-semibold">Latest complaints</h3>
-      <p className="mt-1 text-sm text-foreground/70">
-        The newest complaints coming through the pipeline. Select one for more details.
-      </p>
-
-      <div className="mt-4">
-        {spotlight ? (
-          <Spotlight complaint={spotlight} onOpen={setOpenId} />
-        ) : (
-          <p className="text-sm text-foreground/60">No complaints yet. Send one below to start.</p>
-        )}
-      </div>
+      {spotlight ? (
+        <Spotlight complaint={spotlight} onOpen={setOpenId} />
+      ) : (
+        <p className="text-sm text-foreground/60">No complaints yet. Send one below to start.</p>
+      )}
 
       <div className="mt-6">
         <FeedFilters filter={filter} onChange={setFilter} />

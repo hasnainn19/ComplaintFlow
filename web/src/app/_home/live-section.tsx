@@ -14,8 +14,8 @@ export function LiveSection() {
         Live pipeline
       </h2>
       <p className="mt-2 text-foreground/70">
-        Complaints moving through the pipeline as they arrive: classified, summarised, and sent to a
-        person when the classifier is unsure.
+        Complaints as they arrive: classified, summarised, and sent to a person when the classifier is unsure.
+        Select one for more details.
       </p>
 
       <div className="mt-8">
