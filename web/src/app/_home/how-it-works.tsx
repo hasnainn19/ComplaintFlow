@@ -1,4 +1,11 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
+
+import { ExternalLink } from "@/components/external-link";
+
+const MODERNBERT = "https://huggingface.co/answerdotai/ModernBERT-base";
+
+const LINK = "underline underline-offset-2 hover:text-foreground";
 
 const STEPS: { title: string; body: ReactNode }[] = [
   {
@@ -15,8 +22,12 @@ const STEPS: { title: string; body: ReactNode }[] = [
     title: "Classification",
     body: (
       <>
-        A ModernBERT model, fine-tuned on 97,407 past complaints, picks one of the 85 product and issue pairs that
-        consumers chose when filing. It runs as an ONNX model on the CPU and answers in a fraction of a second.
+        A{" "}
+        <ExternalLink href={MODERNBERT} className={LINK}>
+          ModernBERT
+        </ExternalLink>{" "}
+        model, trained on 97,407 past complaints, picks one of the 85 product and issue pairs that consumers chose
+        when filing. It runs as an ONNX model on the CPU and answers in a fraction of a second.
       </>
     ),
   },
@@ -24,9 +35,16 @@ const STEPS: { title: string; body: ReactNode }[] = [
     title: "Review",
     body: (
       <>
-        When the model is less than 30% confident, the complaint goes to a person, who confirms or corrects it on the
-        Review page. That threshold comes from the chart in Results: it sends about 7% of complaints to review and
-        makes the answers kept more accurate.
+        When the model is less than 30% confident, the complaint goes to a person, who confirms or corrects it on
+        the{" "}
+        <Link href="/review" className={LINK}>
+          Review page
+        </Link>
+        . That confidence threshold was chosen after analysing its performance in{" "}
+        <Link href="/#results" className={LINK}>
+          Results
+        </Link>
+        ; it sends about 7% of complaints to review and makes the answers kept more accurate.
       </>
     ),
   },
@@ -34,8 +52,8 @@ const STEPS: { title: string; body: ReactNode }[] = [
     title: "Summary and urgency",
     body: (
       <>
-        Separately, an LLM (GPT-6 Luna) writes a short summary and rates the urgency. It is capped at 500 calls a day,
-        and text it has seen before reuses its earlier summary, so classification never waits for it.
+        Separately, an LLM (GPT-6 Luna) writes a short summary and rates the urgency. For this demo it is capped at
+        500 calls a day, and text it has seen before reuses its earlier summary.
       </>
     ),
   },
@@ -44,8 +62,8 @@ const STEPS: { title: string; body: ReactNode }[] = [
     body: (
       <>
         A message that fails is retried after 5 seconds, 30 seconds and 2 minutes, then set aside on a dead-letter
-        topic. A worker stopped mid-run picks up where it left off without losing or repeating a complaint, which an
-        integration test checks.
+        topic. A worker stopped mid-run picks up where it left off without losing or repeating a complaint, asserted
+        by integration tests.
       </>
     ),
   },
@@ -54,7 +72,6 @@ const STEPS: { title: string; body: ReactNode }[] = [
     body: (
       <>
         Each step announces itself on Kafka, and the API streams those events to this page with Server-Sent Events.
-        That is how the feed above fills in.
       </>
     ),
   },
