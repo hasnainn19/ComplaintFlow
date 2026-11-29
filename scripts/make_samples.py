@@ -20,7 +20,7 @@ TEST_FILE = Path("data/processed/test.parquet")
 EVAL_SAMPLE_FILE = Path("data/processed/eval_sample_1000.parquet")
 OUTPUT = Path("data/samples.json")
 
-SAMPLE_COUNT = 200
+SAMPLE_COUNT = 1000
 MIN_CHARS = 300
 MAX_CHARS = 1500
 SEED = 42
