@@ -33,7 +33,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       // next-themes sets the theme class on <html> before React hydrates
       suppressHydrationWarning
       // Leaves room for the sticky header when jumping to a section
-      className={`${geistSans.variable} ${geistMono.variable} h-full scroll-pt-36 antialiased sm:scroll-pt-24`}
+      className={`${geistSans.variable} ${geistMono.variable} h-full scroll-pt-24 antialiased`}
     >
       <body className="flex min-h-full flex-col font-sans">
         <ThemeProvider>

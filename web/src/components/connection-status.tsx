@@ -22,7 +22,8 @@ export function ConnectionStatus() {
         {ping && <span className={`absolute size-full rounded-full opacity-75 motion-safe:animate-ping ${dot}`} />}
         <span className={`relative size-3 rounded-full ${dot}`} />
       </span>
-      {label}
+      {/* Read out on every screen, shown only where there is room beside the name */}
+      <span className="sr-only sm:not-sr-only">{label}</span>
     </p>
   );
 }
