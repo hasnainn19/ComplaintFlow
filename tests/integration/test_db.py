@@ -219,6 +219,35 @@ def test_a_complaint_reviewed_just_now_counts_as_recent(conn):
     assert [view.complaint["complaint_id"] for view in db.recent_complaints(conn, limit=10)] == ["old", "new"]
 
 
+def test_recent_complaints_skip_an_offset_and_count_them_all(conn):
+    for hour, complaint_id in enumerate(["a", "b", "c"]):
+        db.insert_complaint(conn, make_complaint(complaint_id))
+        received(conn, complaint_id, datetime(2026, 11, 20, hour, tzinfo=timezone.utc))
+
+    page = db.recent_complaints(conn, limit=1, offset=1)
+
+    assert [view.complaint["complaint_id"] for view in page] == ["b"]
+    assert db.recent_complaints_count(conn) == 3
+
+
+def test_recent_complaints_filter_by_review_and_urgency(conn):
+    for complaint_id in ["waiting", "high", "plain"]:
+        db.insert_complaint(conn, make_complaint(complaint_id))
+
+    unsure = {"status": "needs_review", "review_reason": "low_confidence"}
+    db.insert_result(conn, make_result("waiting").model_copy(update=unsure))
+    db.insert_result(conn, make_result("plain"))
+    db.insert_enrichment(conn, make_enrichment("high").model_copy(update={"urgency": "high"}))
+    db.insert_enrichment(conn, make_enrichment("plain"))
+
+    def shown(show):
+        return [view.complaint["complaint_id"] for view in db.recent_complaints(conn, limit=10, show=show)]
+
+    assert shown("waiting") == ["waiting"]
+    assert shown("high") == ["high"]
+    assert (db.recent_complaints_count(conn, "waiting"), db.recent_complaints_count(conn, "all")) == (1, 3)
+
+
 def test_review_queue_has_undecided_complaints_oldest_first(conn):
     unsure = {"status": "needs_review", "review_reason": "low_confidence", "confidence": 0.2}
     for hour, (complaint_id, changes) in enumerate([("a", unsure), ("b", unsure), ("c", {})]):

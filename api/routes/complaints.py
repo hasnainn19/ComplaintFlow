@@ -26,11 +26,13 @@ from api.models import (
 from api.rate_limit import limit_try_it
 from pipeline.db import (
     ComplaintView,
+    RecentFilter,
     get_complaint,
     get_enrichment,
     get_result,
     insert_complaint,
     recent_complaints,
+    recent_complaints_count,
 )
 from pipeline.kafka import TOPIC_RAW, KafkaDeliveryError, send
 from pipeline.samples import example_samples, sample_complaint
@@ -98,6 +100,13 @@ class RecentComplaintOut(BaseModel):
     status: Literal["queued"] | ResultStatus
     result: ResultOut | None = None
     enrichment: EnrichmentOut | None = None
+
+
+class RecentComplaintsOut(BaseModel):
+    """One page of recent complaints, and how many the filter picks in all."""
+
+    items: list[RecentComplaintOut]
+    total: int
 
 
 def to_timeline_out(
@@ -217,14 +226,22 @@ def get_samples() -> list[SampleOut]:
     return [SampleOut.model_validate(sample) for sample in example_samples()]
 
 
-@router.get("/complaints/recent", response_model=list[RecentComplaintOut])
+@router.get("/complaints/recent", response_model=RecentComplaintsOut)
 def get_recent_complaints(
     limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    show: RecentFilter = Query(default="all", description="all, waiting (for review) or high (urgency)"),
     conn: psycopg.Connection = Depends(get_conn),
-) -> list[RecentComplaintOut]:
-    """The most recently active complaints first (arrived, or decided by a reviewer), each in its current state."""
+) -> RecentComplaintsOut:
+    """The most recently active complaints first (arrived, or decided by a reviewer), each in its current state.
 
-    return [to_recent_complaint_out(view) for view in recent_complaints(conn, limit)]
+    `offset` skips that many for paging, and `show` keeps only complaints waiting for review or of high urgency.
+    """
+
+    return RecentComplaintsOut(
+        items=[to_recent_complaint_out(view) for view in recent_complaints(conn, limit, offset, show)],
+        total=recent_complaints_count(conn, show),
+    )
 
 
 @router.get(

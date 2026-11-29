@@ -42,6 +42,7 @@ class FakeApp:
         self.results = {}
         self.enrichments = {}
         self.recent = []
+        self.recent_queries = []
         self.queue = []
         self.reviews = []
         self.stats = {}
@@ -78,7 +79,12 @@ def make_app(monkeypatch):
         monkeypatch.setattr(complaints, "get_complaint", lambda conn, cid: app.complaints.get(cid))
         monkeypatch.setattr(complaints, "get_result", lambda conn, cid: app.results.get(cid))
         monkeypatch.setattr(complaints, "get_enrichment", lambda conn, cid: app.enrichments.get(cid))
-        monkeypatch.setattr(complaints, "recent_complaints", lambda conn, limit: app.recent[:limit])
+        def recent_complaints(conn, limit, offset=0, show="all"):
+            app.recent_queries.append((limit, offset, show))
+            return app.recent[offset : offset + limit]
+
+        monkeypatch.setattr(complaints, "recent_complaints", recent_complaints)
+        monkeypatch.setattr(complaints, "recent_complaints_count", lambda conn, show="all": len(app.recent))
         monkeypatch.setattr(stats, "pipeline_stats", lambda conn: app.stats)
         monkeypatch.setattr(
             review, "review_queue", lambda conn, limit, offset: app.queue[offset : offset + limit]

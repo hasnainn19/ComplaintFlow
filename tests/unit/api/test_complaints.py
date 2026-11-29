@@ -185,7 +185,8 @@ def test_recent_complaints_show_each_in_its_current_state(make_app):
 
     body = app.client.get("/complaints/recent").json()
 
-    unsure, queued = body
+    assert body["total"] == 2
+    unsure, queued = body["items"]
     assert (unsure["complaint_id"], unsure["status"]) == ("2", "needs_review")
     assert (unsure["result"]["confidence"], unsure["result"]["review_reason"]) == (0.21, "low_confidence")
     assert unsure["enrichment"]["urgency"] == "medium"
@@ -198,7 +199,7 @@ def test_long_narratives_are_cut_to_a_preview(make_app):
     complaint = stored_complaint() | {"narrative": "x" * 1000}
     app.recent = [ComplaintView(complaint, None, None)]
 
-    [item] = app.client.get("/complaints/recent").json()
+    [item] = app.client.get("/complaints/recent").json()["items"]
 
     assert len(item["narrative_preview"]) == models.NARRATIVE_PREVIEW_CHARS
 
@@ -207,12 +208,30 @@ def test_recent_is_not_mistaken_for_a_complaint_id(make_app):
     response = make_app().client.get("/complaints/recent")
 
     assert response.status_code == 200
-    assert response.json() == []
+    assert response.json() == {"items": [], "total": 0}
 
 
 @pytest.mark.parametrize("limit", [0, 201])
 def test_recent_limit_must_be_between_1_and_200(make_app, limit):
     response = make_app().client.get(f"/complaints/recent?limit={limit}")
+
+    assert response.status_code == 422
+
+
+def test_recent_complaints_page_through_with_an_offset_and_a_filter(make_app):
+    app = make_app()
+    app.recent = [ComplaintView(stored_complaint(str(n)), None, None) for n in range(15)]
+
+    body = app.client.get("/complaints/recent?limit=10&offset=10&show=waiting").json()
+
+    assert app.recent_queries == [(10, 10, "waiting")]
+    assert [item["complaint_id"] for item in body["items"]] == [str(n) for n in range(10, 15)]
+    assert body["total"] == 15
+
+
+@pytest.mark.parametrize("query", ["offset=-1", "show=everything"])
+def test_recent_rejects_a_bad_offset_or_filter(make_app, query):
+    response = make_app().client.get(f"/complaints/recent?{query}")
 
     assert response.status_code == 422
 

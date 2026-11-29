@@ -119,7 +119,7 @@
     "/complaints/recent": {
       "get": {
         "summary": "Get Recent Complaints",
-        "description": "The most recently active complaints first (arrived, or decided by a reviewer), each in its current state.",
+        "description": "The most recently active complaints first (arrived, or decided by a reviewer), each in its current state.\n\n`offset` skips that many for paging, and `show` keeps only complaints waiting for review or of high urgency.",
         "operationId": "get_recent_complaints_complaints_recent_get",
         "parameters": [
           {
@@ -133,6 +133,34 @@
               "default": 50,
               "title": "Limit"
             }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "show",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "all",
+                "waiting",
+                "high"
+              ],
+              "type": "string",
+              "description": "all, waiting (for review) or high (urgency)",
+              "default": "all",
+              "title": "Show"
+            },
+            "description": "all, waiting (for review) or high (urgency)"
           }
         ],
         "responses": {
@@ -141,11 +169,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/RecentComplaintOut"
-                  },
-                  "title": "Response Get Recent Complaints Complaints Recent Get"
+                  "$ref": "#/components/schemas/RecentComplaintsOut"
                 }
               }
             }
@@ -911,6 +935,28 @@
           "status"
         ],
         "title": "RecentComplaintOut"
+      },
+      "RecentComplaintsOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RecentComplaintOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "RecentComplaintsOut",
+        "description": "One page of recent complaints, and how many the filter picks in all."
       },
       "ResultOut": {
         "properties": {

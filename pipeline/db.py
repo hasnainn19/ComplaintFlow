@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 import psycopg
+from psycopg import sql
 from psycopg.rows import dict_row
 
 from pipeline.config import Settings, get_settings
@@ -44,16 +45,34 @@ INSERT_ENRICHMENT = f"""
 
 # Each complaint with its result and enrichment, if they exist yet. to_jsonb turns a missing
 # joined row into NULL and a present one into a single object, so each reads back in one piece.
-RECENT_COMPLAINTS = """
-    SELECT c.*, to_jsonb(r) AS result, to_jsonb(e) AS enrichment
+# Which complaints a list of recent ones shows: all, those waiting for review, or high urgency
+RecentFilter = Literal["all", "waiting", "high"]
+
+RECENT_CONDITIONS: dict[RecentFilter, sql.SQL] = {
+    "all": sql.SQL("TRUE"),
+    "waiting": sql.SQL("r.status = 'needs_review'"),
+    "high": sql.SQL("e.urgency = 'high'"),
+}
+
+RECENT_FROM = """
     FROM complaints c
     LEFT JOIN results r USING (complaint_id)
     LEFT JOIN enrichments e USING (complaint_id)
+    WHERE {condition}
+"""
+
+RECENT_COMPLAINTS = (
+    "SELECT c.*, to_jsonb(r) AS result, to_jsonb(e) AS enrichment"
+    + RECENT_FROM
+    + """
     -- Latest activity: when the complaint arrived, or when its result last changed (a review).
     -- GREATEST skips the NULL of a complaint without a result.
     ORDER BY GREATEST(c.received_at, r.updated_at) DESC, c.complaint_id DESC
-    LIMIT %s
+    LIMIT %(limit)s OFFSET %(offset)s
 """
+)
+
+RECENT_COUNT = "SELECT count(*) AS total" + RECENT_FROM
 
 # A person's decision replaces the classifier's answer; its confidence and model are kept
 DECIDE_RESULT = """
@@ -299,13 +318,26 @@ def to_views(rows: list[dict[str, Any]]) -> list[ComplaintView]:
     return views
 
 
-def recent_complaints(conn: psycopg.Connection, limit: int) -> list[ComplaintView]:
-    """The most recently active complaints first, each with whatever has been saved for it so far.
+def recent_complaints(
+    conn: psycopg.Connection, limit: int, offset: int = 0, show: RecentFilter = "all"
+) -> list[ComplaintView]:
+    """The most recently active complaints first, each with whatever has been saved for it so far,
+    skipping the first `offset` and keeping only those `show` picks.
 
     A complaint counts as active when it arrives and again when a reviewer decides it.
     """
 
-    return to_views(conn.execute(RECENT_COMPLAINTS, (limit,)).fetchall())
+    query = sql.SQL(RECENT_COMPLAINTS).format(condition=RECENT_CONDITIONS[show])
+
+    return to_views(conn.execute(query, {"limit": limit, "offset": offset}).fetchall())
+
+
+def recent_complaints_count(conn: psycopg.Connection, show: RecentFilter = "all") -> int:
+    """How many complaints `show` picks, in all."""
+
+    query = sql.SQL(RECENT_COUNT).format(condition=RECENT_CONDITIONS[show])
+
+    return conn.execute(query).fetchone()["total"]
 
 
 def review_queue(conn: psycopg.Connection, limit: int, offset: int = 0) -> list[ComplaintView]:

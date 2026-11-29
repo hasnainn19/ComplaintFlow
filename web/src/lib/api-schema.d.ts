@@ -84,6 +84,8 @@ export interface paths {
         /**
          * Get Recent Complaints
          * @description The most recently active complaints first (arrived, or decided by a reviewer), each in its current state.
+         *
+         *     `offset` skips that many for paging, and `show` keeps only complaints waiting for review or of high urgency.
          */
         get: operations["get_recent_complaints_complaints_recent_get"];
         put?: never;
@@ -427,6 +429,16 @@ export interface components {
             status: "queued" | ("done" | "needs_review");
             result?: components["schemas"]["ResultOut"] | null;
             enrichment?: components["schemas"]["EnrichmentOut"] | null;
+        };
+        /**
+         * RecentComplaintsOut
+         * @description One page of recent complaints, and how many the filter picks in all.
+         */
+        RecentComplaintsOut: {
+            /** Items */
+            items: components["schemas"]["RecentComplaintOut"][];
+            /** Total */
+            total: number;
         };
         /**
          * ResultOut
@@ -773,6 +785,9 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                offset?: number;
+                /** @description all, waiting (for review) or high (urgency) */
+                show?: "all" | "waiting" | "high";
             };
             header?: never;
             path?: never;
@@ -786,7 +801,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RecentComplaintOut"][];
+                    "application/json": components["schemas"]["RecentComplaintsOut"];
                 };
             };
             /** @description Validation Error */
