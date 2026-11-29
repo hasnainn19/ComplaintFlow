@@ -37,7 +37,6 @@ class FakeApp:
         self.client = client
         self.producer = producer
         self.saved = saved
-        self.labels = {}
         self.complaints = {}
         self.results = {}
         self.enrichments = {}
@@ -71,14 +70,14 @@ def make_app(monkeypatch):
 
         app = FakeApp(TestClient(main.app), producer, saved)
 
-        def insert_complaint(conn, complaint, true_product=None, true_issue=None):
+        def insert_complaint(conn, complaint):
             saved.append(complaint)
-            app.labels[complaint.complaint_id] = (true_product, true_issue)
 
         monkeypatch.setattr(complaints, "insert_complaint", insert_complaint)
         monkeypatch.setattr(complaints, "get_complaint", lambda conn, cid: app.complaints.get(cid))
         monkeypatch.setattr(complaints, "get_result", lambda conn, cid: app.results.get(cid))
         monkeypatch.setattr(complaints, "get_enrichment", lambda conn, cid: app.enrichments.get(cid))
+
         def recent_complaints(conn, limit, offset=0, show="all"):
             app.recent_queries.append((limit, offset, show))
             return app.recent[offset : offset + limit]

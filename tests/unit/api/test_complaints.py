@@ -9,8 +9,6 @@ import pytest
 
 from api import dependencies, main, models
 from api.routes import complaints
-from pipeline import samples
-from scripts.make_samples import SAMPLE_COUNT
 from pipeline.db import ComplaintView
 from pipeline.schemas import ComplaintMessage, ResultRecord
 
@@ -275,49 +273,3 @@ def test_a_result_decided_by_the_model_has_no_review_time(make_app):
     )
 
     assert app.client.get("/complaints/8123456").json()["timeline"]["reviewed_at"] is None
-
-
-
-SAMPLE = {
-    "narrative": NARRATIVE,
-    "company": "EXAMPLE BANK",
-    "state": "DE",
-    "product": "Credit card",
-    "issue": "Fees or interest",
-}
-
-
-def test_a_sample_is_queued_with_its_true_labels(make_app, monkeypatch):
-    app = make_app()
-    monkeypatch.setattr(samples, "load_samples", lambda: [SAMPLE])
-
-    response = app.client.post("/complaints/samples")
-
-    assert response.status_code == 202
-    complaint_id = response.json()["complaint_id"]
-    assert complaint_id.startswith("sample-")
-
-    [saved] = app.saved
-    assert (saved.source, saved.narrative, saved.company, saved.state) == ("sample", NARRATIVE, "EXAMPLE BANK", "DE")
-    assert app.labels[complaint_id] == ("Credit card", "Fees or interest")
-
-    [(topic, key, _)] = app.producer.sent
-    assert (topic, key) == ("complaints.raw", complaint_id.encode())
-
-
-def test_samples_share_the_hourly_limit_with_submissions(make_app, monkeypatch):
-    app = make_app(try_it_limit=1)
-    monkeypatch.setattr(samples, "load_samples", lambda: [SAMPLE])
-
-    app.client.post("/complaints", json={"narrative": NARRATIVE})
-
-    assert app.client.post("/complaints/samples").status_code == 429
-
-
-def test_every_sample_is_a_valid_complaint_with_its_labels():
-    every_sample = samples.load_samples()
-
-    assert len(every_sample) == SAMPLE_COUNT
-    for sample in every_sample:
-        complaints.ComplaintIn(narrative=sample["narrative"], company=sample["company"], state=sample["state"])
-        assert sample["product"] and sample["issue"]

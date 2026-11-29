@@ -58,7 +58,7 @@ docker compose up --build -d
 
 - Set `LLM_API_KEY` in `.env` to get summaries and urgency. Without it, complaints are still classified.
 - `download_classifier` fetches the model (about 600 MB) from its [Hugging Face repo](https://huggingface.co/hasnainn19/complaintflow-classifier) at the commit pinned in `pipeline/config.py`.
-- The API is at http://localhost:8000, with interactive docs at http://localhost:8000/docs. Submit a complaint with `POST /complaints` (or send a random real one with `POST /complaints/samples`), then read its result, summary and urgency with `GET /complaints/{id}`.
+- The API is at http://localhost:8000, with interactive docs at http://localhost:8000/docs. Submit a complaint with `POST /complaints` (`GET /complaints/samples` lists real ones to start from), then read its result, summary and urgency with `GET /complaints/{id}`.
 - To keep complaints flowing without the CFPB archive, start the demo feed as well: `docker compose --profile demo up -d`. It sends one of the samples every minute.
 
 To run the demo site against it, with [Node.js](https://nodejs.org/) (version in `web/.nvmrc`):

@@ -31,8 +31,8 @@ class FakeProducer:
 def test_each_sample_becomes_a_new_complaint(monkeypatch):
     monkeypatch.setattr(samples, "load_samples", lambda: [SAMPLE])
 
-    first, _ = samples.sample_complaint("feed")
-    second, sample = samples.sample_complaint("feed")
+    first, _ = samples.sample_complaint()
+    second, sample = samples.sample_complaint()
 
     assert first.complaint_id != second.complaint_id
     assert second.complaint_id.startswith("feed-")
@@ -77,6 +77,6 @@ def test_with_no_summaries_yet_the_feed_still_sends_something():
 
 
 def test_a_sample_comes_from_the_given_pool():
-    _, sample = samples.sample_complaint("feed", [OTHER])
+    _, sample = samples.sample_complaint([OTHER])
 
     assert sample == OTHER

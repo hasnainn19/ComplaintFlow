@@ -60,14 +60,7 @@ export interface paths {
          */
         get: operations["get_samples_complaints_samples_get"];
         put?: never;
-        /**
-         * Submit Sample
-         * @description Send a real CFPB complaint, picked at random, through the pipeline.
-         *
-         *     It counts towards the same hourly limit as POST /complaints. Its true product
-         *     and issue are saved so the result can be checked, but are not returned.
-         */
-        post: operations["submit_sample_complaints_samples_post"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -744,40 +737,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SampleOut"][];
                 };
-            };
-        };
-    };
-    submit_sample_complaints_samples_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ComplaintAccepted"];
-                };
-            };
-            /** @description This client has submitted too many complaints; wait for Retry-After seconds */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The database or Kafka is unavailable; retry later */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };

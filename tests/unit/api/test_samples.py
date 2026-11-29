@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from api.routes.complaints import ComplaintIn
 from pipeline import samples
+from scripts.make_samples import SAMPLE_COUNT
 
 
 def sample(product: str, issue: str) -> dict:
@@ -45,8 +47,10 @@ def test_the_api_lists_the_examples(make_app, monkeypatch):
     ]
 
 
-def test_every_real_example_is_a_valid_complaint():
-    from api.routes.complaints import ComplaintIn
+def test_every_sample_is_a_valid_complaint_with_its_labels():
+    every_sample = samples.load_samples()
 
-    for example in samples.example_samples():
-        ComplaintIn(narrative=example["narrative"], company=example["company"], state=example["state"])
+    assert len(every_sample) == SAMPLE_COUNT
+    for sample in every_sample:
+        ComplaintIn(narrative=sample["narrative"], company=sample["company"], state=sample["state"])
+        assert sample["product"] and sample["issue"]

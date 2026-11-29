@@ -2,6 +2,12 @@
 
 Every change to a "starting value" from the spec's Decisions table, and every answered open question, gets a dated entry here: what changed and why. Newest first.
 
+## 2026-11-29
+
+- **Try it has one way in: the visitor's own complaint, which an example can prefill.** The dropdown of real examples (`GET /complaints/samples`) fills in the form, so the separate "Send a real sample instead" button and `POST /complaints/samples` are removed. A complaint started from an example is sent like any other, as source `api`, without its CFPB labels; those were only kept to check a sample's result, which nothing on the site showed.
+- **The `sample` source is removed.** Only the demo feed sends samples now, as source `feed`. The schema allows `replay`, `api` and `feed`; complaints saved earlier with source `sample` were changed to `api` and their CFPB labels cleared, matching how a visitor's complaint is stored. The schema is still one file applied to a new database, since nothing is deployed yet.
+- **The Live section lists earlier complaints 10 to a page, up to 99 pages.** `GET /complaints/recent` takes `offset` and `show` (`all`, `waiting` or `high`) and returns the page with the filter's total, so filtering happens in the database rather than in the browser. The page reloads shortly after each live event, so page 1 stays live; the spotlight still comes from the live stream.
+
 ## 2026-11-28
 
 - **The animated pipeline diagram is removed from the Live section,** along with React Flow. It repeated what How it works and the README's architecture diagram already explain, and its counters duplicated the pipeline totals. The Live section is now the latest complaints and the totals.

@@ -19,7 +19,7 @@ def raw_message(narrative: str = NARRATIVE) -> bytes:
     complaint = ComplaintMessage(
         complaint_id="8123456",
         narrative=narrative,
-        source="sample",
+        source="feed",
         enqueued_at=datetime(2026, 11, 24, 8, 0, tzinfo=timezone.utc),
     )
 
@@ -36,7 +36,7 @@ def test_a_new_complaint_is_received_with_a_preview():
     event = to_live_event("complaints.raw", raw_message("x" * 1000))
 
     assert event.name == "received"
-    assert (event.data.complaint_id, event.data.source) == ("8123456", "sample")
+    assert (event.data.complaint_id, event.data.source) == ("8123456", "feed")
     assert len(event.data.narrative_preview) == 280
 
 

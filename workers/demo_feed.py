@@ -76,7 +76,7 @@ def choose_pool(conn: psycopg.Connection, settings: Settings) -> list[dict[str, 
 def feed_once(conn: psycopg.Connection, producer: Producer, pool: list[dict[str, Any]] | None = None) -> str:
     """Save and send one random sample, from `pool` if given, as a new complaint. Returns its ID."""
 
-    complaint, sample = sample_complaint("feed", pool)
+    complaint, sample = sample_complaint(pool)
 
     insert_complaint(conn, complaint, true_product=sample["product"], true_issue=sample["issue"])
     send(producer, TOPIC_RAW, complaint.complaint_id, complaint)

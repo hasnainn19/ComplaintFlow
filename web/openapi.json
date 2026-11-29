@@ -91,29 +91,6 @@
             }
           }
         }
-      },
-      "post": {
-        "summary": "Submit Sample",
-        "description": "Send a real CFPB complaint, picked at random, through the pipeline.\n\nIt counts towards the same hourly limit as POST /complaints. Its true product\nand issue are saved so the result can be checked, but are not returned.",
-        "operationId": "submit_sample_complaints_samples_post",
-        "responses": {
-          "202": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ComplaintAccepted"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "This client has submitted too many complaints; wait for Retry-After seconds"
-          },
-          "503": {
-            "description": "The database or Kafka is unavailable; retry later"
-          }
-        }
       }
     },
     "/complaints/recent": {

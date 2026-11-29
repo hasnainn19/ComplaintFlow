@@ -7,7 +7,7 @@ import random
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 from uuid import uuid4
 
 from pipeline.schemas import ComplaintMessage
@@ -45,21 +45,19 @@ def example_samples(count: int = EXAMPLE_COUNT) -> list[dict[str, Any]]:
     return sorted(chosen, key=lambda sample: (sample["product"], sample["issue"]))
 
 
-def sample_complaint(
-    source: Literal["sample", "feed"], pool: list[dict[str, Any]] | None = None
-) -> tuple[ComplaintMessage, dict[str, Any]]:
-    """A random sample, from `pool` if given, as a new complaint with its own ID, and the sample it came from."""
+def sample_complaint(pool: list[dict[str, Any]] | None = None) -> tuple[ComplaintMessage, dict[str, Any]]:
+    """A random sample, from `pool` if given, as a new demo feed complaint with its own ID, and the sample it came from."""
 
     sample = random.choice(pool or load_samples())
     now = datetime.now(timezone.utc)
 
     complaint = ComplaintMessage(
-        complaint_id=f"{source}-{uuid4().hex}",
+        complaint_id=f"feed-{uuid4().hex}",
         narrative=sample["narrative"],
         date_received=now.date(),
         company=sample["company"],
         state=sample["state"],
-        source=source,
+        source="feed",
         enqueued_at=now,
     )
 

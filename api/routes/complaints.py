@@ -1,6 +1,6 @@
 """Submitting complaints and reading them back.
 
-POST /complaints, GET and POST /complaints/samples, GET /complaints/recent and GET /complaints/{id}.
+POST /complaints, GET /complaints/samples, GET /complaints/recent and GET /complaints/{id}.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ from pipeline.db import (
     recent_complaints_count,
 )
 from pipeline.kafka import TOPIC_RAW, KafkaDeliveryError, send
-from pipeline.samples import example_samples, sample_complaint
+from pipeline.samples import example_samples
 from pipeline.schemas import ComplaintMessage, EnrichmentRecord, OptionalText, ResultRecord, ResultStatus
 
 log = logging.getLogger("api")
@@ -137,17 +137,11 @@ def to_recent_complaint_out(view: ComplaintView) -> RecentComplaintOut:
     )
 
 
-def queue_complaint(
-    conn: psycopg.Connection,
-    producer: Producer,
-    complaint: ComplaintMessage,
-    true_product: str | None = None,
-    true_issue: str | None = None,
-) -> ComplaintAccepted:
+def queue_complaint(conn: psycopg.Connection, producer: Producer, complaint: ComplaintMessage) -> ComplaintAccepted:
     """Save the complaint, then send it to the classifier."""
 
     # Saved before sending, so a GET straight after this request finds the complaint
-    insert_complaint(conn, complaint, true_product=true_product, true_issue=true_issue)
+    insert_complaint(conn, complaint)
 
     try:
         send(producer, TOPIC_RAW, complaint.complaint_id, complaint)
@@ -194,28 +188,6 @@ def submit_complaint(
     )
 
     return queue_complaint(conn, producer, complaint)
-
-
-@router.post(
-    "/complaints/samples",
-    status_code=202,
-    response_model=ComplaintAccepted,
-    dependencies=[Depends(limit_try_it)],
-    responses=SUBMIT_RESPONSES,
-)
-def submit_sample(
-    conn: psycopg.Connection = Depends(get_conn),
-    producer: Producer = Depends(get_producer),
-) -> ComplaintAccepted:
-    """Send a real CFPB complaint, picked at random, through the pipeline.
-
-    It counts towards the same hourly limit as POST /complaints. Its true product
-    and issue are saved so the result can be checked, but are not returned.
-    """
-
-    complaint, sample = sample_complaint("sample")
-
-    return queue_complaint(conn, producer, complaint, sample["product"], sample["issue"])
 
 
 # Declared before /complaints/{complaint_id}, which would otherwise treat "samples" and "recent" as IDs
