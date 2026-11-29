@@ -25,8 +25,8 @@ export function About() {
           It looks at a real problem for banks and lenders: complaints arrive as free text, and someone has to read
           each one, work out what it is about, route it to the right team and spot the urgent ones in time. Done by
           hand, that is slow and inconsistent. ComplaintFlow automates that first read: it labels each complaint with
-          its product and issue, summarises it with an urgency, and passes a person only the complaints the model is
-          unsure about. How well it does is measured against the labels consumers chose themselves.
+          its product and issue, summarises it with an urgency, and a person only reviews the complaints filtered out
+          by a low confidence score.
         </p>
         <p className="mt-3 leading-relaxed text-foreground/70">
           The complaints are real, from the Consumer Financial Protection Bureau&apos;s public{" "}
