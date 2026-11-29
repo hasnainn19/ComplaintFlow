@@ -12,7 +12,7 @@ import { ComplaintFeed } from "./complaint-feed";
 import { ComplaintPanel } from "./complaint-panel";
 import { FeedFilters } from "./feed-filters";
 import { EVENT_EDGES, type EdgeId, PipelineDiagram } from "./pipeline-diagram";
-import { TotalsList } from "./totals-list";
+import { PipelineTotals } from "./pipeline-totals";
 
 // Keeps the feed short enough to take in at a glance
 const FEED_SIZE = 8;
@@ -51,12 +51,9 @@ export function LiveFeed({ initial, initialStats }: Props) {
   return (
     // Animations are skipped for visitors who ask their system for reduced motion
     <MotionConfig reducedMotion="user">
-      {/* The diagram needs room; narrow screens get its totals as a list instead */}
+      {/* The diagram needs room; narrow screens get its counts from the totals below the feed */}
       <div className="hidden md:block">
         <PipelineDiagram stats={stats} pulses={pulses} />
-      </div>
-      <div className="md:hidden">
-        <TotalsList stats={stats} />
       </div>
 
       <h3 className="mt-10 text-lg font-semibold">Latest complaints</h3>
@@ -71,6 +68,16 @@ export function LiveFeed({ initial, initialStats }: Props) {
 
       <div className="mt-4">
         <ComplaintFeed complaints={shown} empty={empty} onOpen={setOpenId} />
+      </div>
+
+      <h3 className="mt-10 text-lg font-semibold">Pipeline so far</h3>
+      <p className="mt-1 text-sm text-foreground/70">
+        Every complaint the live pipeline has handled, including the demo feed. Today means since midnight UTC, when
+        the daily LLM limit resets.
+      </p>
+
+      <div className="mt-4">
+        <PipelineTotals stats={stats} />
       </div>
 
       {openId && (

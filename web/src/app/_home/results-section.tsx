@@ -3,11 +3,10 @@ import { Suspense } from "react";
 
 import { Skeleton } from "@/components/skeleton";
 import { Unavailable } from "@/components/unavailable";
-import { getEvalSummary, getStats } from "@/lib/data";
+import { getEvalSummary } from "@/lib/data";
 import { formatPercent } from "@/lib/format";
 
 import { ApproachTable } from "./approach-table";
-import { PipelineTotals } from "./pipeline-totals";
 import { ThresholdChart } from "./threshold-chart";
 
 export function ResultsSection() {
@@ -18,8 +17,8 @@ export function ResultsSection() {
           Results
         </h2>
         <p className="mt-2 max-w-3xl text-foreground/70">
-          How the classifier compares with the other approaches tried, how the confidence threshold was
-          chosen, and what the pipeline has handled so far.
+          How the classifier compares with the other approaches tried, and how the confidence threshold was
+          chosen.
         </p>
       </header>
 
@@ -54,24 +53,6 @@ export function ResultsSection() {
           <Unavailable message="The threshold results are currently unavailable.">
             <Suspense fallback={<Skeleton className="h-[340px]" />}>
               <Threshold />
-            </Suspense>
-          </Unavailable>
-        </div>
-      </section>
-
-      <section aria-labelledby="totals-heading">
-        <h3 id="totals-heading" className="text-lg font-semibold">
-          Pipeline so far
-        </h3>
-        <p className="mt-1 max-w-3xl text-sm text-foreground/70">
-          Every complaint the live pipeline has handled, including the demo feed. Today means since midnight
-          UTC, when the daily LLM limit resets.
-        </p>
-
-        <div className="mt-4">
-          <Unavailable message="The pipeline totals are currently unavailable.">
-            <Suspense fallback={<Skeleton className="h-52" />}>
-              <Totals />
             </Suspense>
           </Unavailable>
         </div>
@@ -150,10 +131,4 @@ async function Threshold() {
       </details>
     </>
   );
-}
-
-async function Totals() {
-  await connection();
-
-  return <PipelineTotals stats={await getStats()} />;
 }
