@@ -1,6 +1,14 @@
 import { cacheLife } from "next/cache";
 
-import { api, type EvalSummary, type LabelOption, type RecentComplaint, type ReviewQueue, type Stats } from "./api";
+import {
+  api,
+  type EvalSummary,
+  type LabelOption,
+  type RecentComplaint,
+  type ReviewQueue,
+  type Sample,
+  type Stats,
+} from "./api";
 
 export async function getEvalSummary(): Promise<EvalSummary> {
   "use cache";
@@ -19,6 +27,19 @@ export async function getStats(): Promise<Stats> {
   const { data } = await api.GET("/stats");
   if (!data) {
     throw new Error("The pipeline totals could not be loaded");
+  }
+
+  return data;
+}
+
+export async function getSamples(): Promise<Sample[]> {
+  "use cache";
+  // The examples only change when the samples file is redeployed
+  cacheLife("hours");
+
+  const { data } = await api.GET("/complaints/samples");
+  if (!data) {
+    throw new Error("The example complaints could not be loaded");
   }
 
   return data;

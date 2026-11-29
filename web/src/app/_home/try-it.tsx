@@ -1,12 +1,15 @@
 "use client";
 
-import { useActionState } from "react";
+import { Suspense, useActionState, useRef } from "react";
 
 import { ComplaintDetails } from "@/components/complaint-details";
+import type { Sample } from "@/lib/api";
 import type { Connection } from "@/lib/connection";
 import { useLiveStream } from "@/lib/live-stream";
 import { type Outcome, submit, type Values } from "@/lib/submit";
 import { useFollowedComplaint } from "@/lib/use-followed-complaint";
+
+import { ExamplePicker } from "./example-picker";
 
 const EMPTY: Values = { narrative: "", company: "", state: "" };
 
@@ -28,12 +31,28 @@ async function send(previous: TryState, form: FormData): Promise<TryState> {
   return { outcome, followed: outcome.kind === "sent" ? outcome.complaintId : previous.followed };
 }
 
-export function TryIt() {
+export function TryIt({ examples }: { examples: Promise<Sample[]> }) {
   const [{ outcome, followed }, action, pending] = useActionState(send, { outcome: null, followed: null });
   const connection = useLiveStream();
 
   // The live stream doubles as a check that the pipeline is up, so nothing is sent while it is down
   const disabled = pending || connection !== "live";
+  const form = useRef<HTMLFormElement>(null);
+
+  // The fields keep no state of their own, so an example is written straight into them
+  const fill = (example: Sample) => {
+    const fields = form.current?.elements;
+    const set = (name: string, value: string | null | undefined) => {
+      const field = fields?.namedItem(name);
+      if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
+        field.value = value ?? "";
+      }
+    };
+
+    set("narrative", example.narrative);
+    set("company", example.company);
+    set("state", example.state);
+  };
 
   // React clears a form after its action runs; refilling it keeps the visitor's text when something went wrong
   const values = outcome && outcome.kind !== "sent" ? outcome.values : EMPTY;
@@ -41,7 +60,11 @@ export function TryIt() {
 
   return (
     <div className="grid gap-10 lg:grid-cols-2">
-      <form action={action} className="space-y-4">
+      <form ref={form} action={action} className="space-y-4">
+        <Suspense fallback={null}>
+          <ExamplePicker examples={examples} onPick={fill} />
+        </Suspense>
+
         <div>
           <label htmlFor="narrative" className="text-sm font-medium">
             Your complaint
@@ -65,7 +88,7 @@ export function TryIt() {
             </p>
           )}
           <p className="mt-1 text-xs text-foreground/60">
-            What you send appears on the Live page for everyone, so leave out names, account numbers and anything
+            What you send appears in the Live section for everyone, so leave out names, account numbers and anything
             else personal.
           </p>
         </div>

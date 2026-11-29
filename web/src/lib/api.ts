@@ -20,6 +20,7 @@ export type EvalSummary = Schemas["EvalSummaryOut"];
 export type Approach = Schemas["ApproachOut"];
 export type ThresholdRow = Schemas["ThresholdRowOut"];
 
+export type Sample = Schemas["SampleOut"];
 export type RecentComplaint = Schemas["RecentComplaintOut"];
 export type Complaint = Schemas["ComplaintOut"];
 

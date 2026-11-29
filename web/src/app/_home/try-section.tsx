@@ -1,3 +1,8 @@
+import { connection } from "next/server";
+
+import type { Sample } from "@/lib/api";
+import { getSamples } from "@/lib/data";
+
 import { TryIt } from "./try-it";
 
 export function TrySection() {
@@ -12,8 +17,21 @@ export function TrySection() {
       </p>
 
       <div className="mt-8">
-        <TryIt />
+        {/* Not awaited: the form shows straight away and the examples appear once loaded */}
+        <TryIt examples={loadExamples()} />
       </div>
     </section>
   );
+}
+
+// Waits for a request before calling the API, so building the site never needs the API.
+// The form works without the examples, so an unavailable API leaves the list out
+async function loadExamples(): Promise<Sample[]> {
+  await connection();
+
+  try {
+    return await getSamples();
+  } catch {
+    return [];
+  }
 }
