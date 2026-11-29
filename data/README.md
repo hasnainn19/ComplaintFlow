@@ -3,7 +3,9 @@
 Source: CFPB Consumer Complaint Database Narratives Archive (complaints received Dec 1, 2011 to Aug 14, 2026, including complaint text).
 https://www.consumerfinance.gov/foia-requests/foia-electronic-reading-room/cfpb-consumer-complaint-database-narratives-archive/
 
-`raw/` and `processed/` are git-ignored. `label_maps/` is committed.
+`raw/` and `processed/` are git-ignored, except `processed/ci_sample_200.parquet`, which CI uses. `label_maps/` and `samples.json` are committed.
+
+`samples.json` holds 1,000 real complaints from the test split, each with its CFPB product and issue, made by `scripts/make_samples.py`. They are 300 to 1,500 characters long and none is in the evaluation sample. The demo feed sends them, and Try it offers ten of them as examples.
 
 ## Findings
 
@@ -68,7 +70,7 @@ Credit reporting has by far the most complaints overall but few with text, so th
 
 ### Issues
 
-133 distinct product and issue pairs have text. Issue is predicted as one flat label (the same issue name can appear under several products).
+133 distinct product and issue pairs have text. The same issue name can appear under several products.
 
 ## Prepared dataset (`scripts/prepare_data.py`, run 2026-11-15)
 
@@ -87,7 +89,7 @@ The split cuts only at day boundaries, so shares are close to, not exactly, 80/1
 - Largest training issues: Attempts to collect debt not owed (17,255), Managing an account (9,387), Written notification about debt (5,704). Smallest kept: Didn't provide services promised (229).
 - Personal details in the text are already masked by the CFPB as `XXXX`.
 
-SHA-256 of the output files from this run, for the "running twice gives identical files" check:
+SHA-256 of the files `scripts/prepare_data.py` writes from the archive files above, with the package versions pinned in `uv.lock`. A rebuilt dataset with the same checksums is identical to the one the classifier was trained and evaluated on.
 
 ```
 556d4583df7638d89e6e2534ee51a773344275ece19a92df706e8535e1764e91  ci_sample_200.parquet
@@ -97,16 +99,3 @@ SHA-256 of the output files from this run, for the "running twice gives identica
 c4085e9781012535b429bf36782a2d9e80a5339898467a2e9ba407a0694dc6ca  train.parquet
 c17cefcac239802fcf938ec38bd8b014d391a91316032ce2528dbc690159d53d  val.parquet
 ```
-
-## Baseline model results (validation set, run 2026-11-15)
-
-`scripts/train_baseline.py` (since removed; the code is kept under the git tag `hybrid-pipeline`), model version `baseline-v1`, trained on 97,407 complaints (2026-01-01 to 2026-06-07) and measured on the 11,932 validation complaints. Training took about 8 minutes. Full numbers are in `models/baseline/v1/val_metrics.json`.
-
-| Model | Classes | Accuracy | Macro-F1 | Share with confidence >= 0.80 | Accuracy of those |
-| --- | --- | --- | --- | --- | --- |
-| Product | 11 | 83.8% | 0.754 | 46.4% | 97.4% |
-| Issue | 51 | 53.3% | 0.426 | 0.0% | n/a |
-
-- **Product** is strong on mortgage (F1 0.93), student loan (0.92) and debt collection (0.91), and weakest on prepaid card (0.46) and debt or credit management (0.46), the two smallest products.
-- **Issue** is much harder. The best issues reach F1 0.76 (Trouble during payment process); five broad issues score close to 0 (for example Problem with customer service, Unexpected or other fees).
-- **Both models are underconfident:** their confidence scores sit below their real accuracy. Product predictions at 0.75 confidence are right 88.5% of the time and at 0.86 right 95.9%. Issue confidence never reaches 0.80, yet issue predictions at 0.73 are right 97.9% of the time.
