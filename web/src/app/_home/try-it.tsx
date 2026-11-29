@@ -3,6 +3,8 @@
 import { useActionState } from "react";
 
 import { ComplaintDetails } from "@/components/complaint-details";
+import type { Connection } from "@/lib/connection";
+import { useLiveStream } from "@/lib/live-stream";
 import { type Outcome, submit, type Values } from "@/lib/submit";
 import { useFollowedComplaint } from "@/lib/use-followed-complaint";
 
@@ -28,6 +30,10 @@ async function send(previous: TryState, form: FormData): Promise<TryState> {
 
 export function TryIt() {
   const [{ outcome, followed }, action, pending] = useActionState(send, { outcome: null, followed: null });
+  const connection = useLiveStream();
+
+  // The live stream doubles as a check that the pipeline is up, so nothing is sent while it is down
+  const disabled = pending || connection !== "live";
 
   // React clears a form after its action runs; refilling it keeps the visitor's text when something went wrong
   const values = outcome && outcome.kind !== "sent" ? outcome.values : EMPTY;
@@ -113,7 +119,7 @@ export function TryIt() {
             type="submit"
             name="intent"
             value="write"
-            disabled={pending}
+            disabled={disabled}
             className="rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background disabled:opacity-50"
           >
             Send my complaint
@@ -124,7 +130,7 @@ export function TryIt() {
             name="intent"
             value="sample"
             formNoValidate
-            disabled={pending}
+            disabled={disabled}
             className="rounded-md border border-foreground/20 px-4 py-2 text-sm hover:bg-foreground/5 disabled:opacity-50"
           >
             Send a real sample instead
@@ -132,7 +138,7 @@ export function TryIt() {
           {pending && <span className="text-sm text-foreground/60">Sending…</span>}
         </div>
 
-        <Notice outcome={outcome} />
+        <Notice outcome={outcome} connection={connection} />
       </form>
 
       <div aria-live="polite">
@@ -149,7 +155,16 @@ export function TryIt() {
   );
 }
 
-function Notice({ outcome }: { outcome: Outcome | null }) {
+function Notice({ outcome, connection }: { outcome: Outcome | null; connection: Connection }) {
+  if (connection === "reconnecting" || connection === "offline") {
+    return (
+      <p role="status" className="text-sm">
+        The pipeline is currently unavailable, so complaints cannot be sent. Sending turns back on by itself once
+        it is available again.
+      </p>
+    );
+  }
+
   if (outcome?.kind === "limited") {
     const minutes = Math.ceil(outcome.retryAfterSeconds / 60);
 
