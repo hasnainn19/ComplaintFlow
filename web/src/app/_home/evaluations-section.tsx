@@ -9,12 +9,12 @@ import { formatPercent } from "@/lib/format";
 import { ApproachTable } from "./approach-table";
 import { ThresholdChart } from "./threshold-chart";
 
-export function ResultsSection() {
+export function EvaluationsSection() {
   return (
-    <section id="results" aria-labelledby="results-heading" className="space-y-14">
+    <section id="evaluations" aria-labelledby="evaluations-heading" className="space-y-14">
       <header>
-        <h2 id="results-heading" className="text-2xl font-semibold tracking-tight">
-          Results
+        <h2 id="evaluations-heading" className="text-2xl font-semibold tracking-tight">
+          Model evaluations
         </h2>
         <p className="mt-2 max-w-3xl text-foreground/70">
           How the classifier compares with the other approaches tried, and how the confidence threshold was

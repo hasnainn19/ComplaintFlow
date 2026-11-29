@@ -41,8 +41,8 @@ const STEPS: { title: string; body: ReactNode }[] = [
           Review page
         </Link>
         . That confidence threshold was chosen after analysing its performance in{" "}
-        <Link href="/#results" className={LINK}>
-          Results
+        <Link href="/#evaluations" className={LINK}>
+          Model evaluations
         </Link>
         ; it sends about 7% of complaints to review and makes the answers kept more accurate.
       </>
