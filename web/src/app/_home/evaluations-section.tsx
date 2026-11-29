@@ -11,7 +11,7 @@ import { ThresholdChart } from "./threshold-chart";
 
 export function EvaluationsSection() {
   return (
-    <section id="evaluations" aria-labelledby="evaluations-heading" className="space-y-14">
+    <section id="evaluations" aria-labelledby="evaluations-heading">
       <header>
         <h2 id="evaluations-heading" className="text-2xl font-semibold tracking-tight">
           Model evaluations
@@ -22,7 +22,7 @@ export function EvaluationsSection() {
         </p>
       </header>
 
-      <section aria-labelledby="approaches-heading">
+      <section aria-labelledby="approaches-heading" className="mt-8">
         <h3 id="approaches-heading" className="text-lg font-semibold">
           Approaches compared
         </h3>
@@ -40,7 +40,7 @@ export function EvaluationsSection() {
         </div>
       </section>
 
-      <section aria-labelledby="threshold-heading">
+      <section aria-labelledby="threshold-heading" className="mt-10">
         <h3 id="threshold-heading" className="text-lg font-semibold">
           Choosing the confidence threshold
         </h3>
