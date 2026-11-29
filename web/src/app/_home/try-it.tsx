@@ -155,12 +155,13 @@ export function TryIt() {
   );
 }
 
+const NOTICE = "rounded-md border-l-2 border-amber-500 bg-amber-500/10 px-3 py-2 text-sm text-foreground/80";
+
 function Notice({ outcome, connection }: { outcome: Outcome | null; connection: Connection }) {
   if (connection === "reconnecting" || connection === "offline") {
     return (
-      <p role="status" className="text-sm">
-        The pipeline is currently unavailable, so complaints cannot be sent. Sending turns back on by itself once
-        it is available again.
+      <p role="status" className={NOTICE}>
+        The pipeline is currently unavailable, so complaints cannot be sent.
       </p>
     );
   }
@@ -169,7 +170,7 @@ function Notice({ outcome, connection }: { outcome: Outcome | null; connection: 
     const minutes = Math.ceil(outcome.retryAfterSeconds / 60);
 
     return (
-      <p role="alert" className="text-sm">
+      <p role="alert" className={NOTICE}>
         You have sent 10 complaints in the last hour, the most the demo allows. Try again in {minutes}{" "}
         {minutes === 1 ? "minute" : "minutes"}.
       </p>
@@ -178,7 +179,7 @@ function Notice({ outcome, connection }: { outcome: Outcome | null; connection: 
 
   if (outcome?.kind === "unavailable") {
     return (
-      <p role="alert" className="text-sm">
+      <p role="alert" className={NOTICE}>
         The pipeline is currently unavailable. Try again in a moment.
       </p>
     );
