@@ -2,7 +2,7 @@ import { ExternalLink } from "@/components/external-link";
 
 const CFPB_DATABASE = "https://www.consumerfinance.gov/data-research/consumer-complaints/";
 
-const LIMITATIONS = [
+const DISCLAIMERS = [
   "The right answers are the product and issue each consumer picked when filing, so some are wrong or ambiguous, and accuracy is measured against those choices.",
   "Summaries and urgency come from the LLM and are not measured; doing so would need complaints labelled by hand.",
   "The complaints end in July 2026, so the model has not seen anything newer.",
@@ -17,9 +17,9 @@ export function About() {
           About
         </h2>
         <p className="mt-3 leading-relaxed text-foreground/70">
-          ComplaintFlow is a personal project by Hasnain Naqvi. It shows a complete backend system with machine learning
-          at its core: event streaming, workers that recover from failure, a model trained and evaluated on real data,
-          and a person in the loop for the cases the model is unsure about.
+          ComplaintFlow is a personal project showing a complete backend system with machine learning at its core:
+          event streaming, workers that recover from failure, a model trained and evaluated on real data, and a person
+          in the loop for the cases the model is unsure about.
         </p>
         <p className="mt-3 leading-relaxed text-foreground/70">
           The complaints are real, from the Consumer Financial Protection Bureau&apos;s public{" "}
@@ -32,10 +32,10 @@ export function About() {
       </div>
 
       <div>
-        <h3 className="text-lg font-semibold">Limitations</h3>
+        <h3 className="text-lg font-semibold">Disclaimers</h3>
         <ul className="mt-3 list-disc space-y-2 pl-5 leading-relaxed text-foreground/70">
-          {LIMITATIONS.map((limitation) => (
-            <li key={limitation}>{limitation}</li>
+          {DISCLAIMERS.map((disclaimer) => (
+            <li key={disclaimer}>{disclaimer}</li>
           ))}
         </ul>
       </div>
