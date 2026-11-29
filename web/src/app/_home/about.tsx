@@ -22,6 +22,13 @@ export function About() {
           in the loop for the cases the model is unsure about.
         </p>
         <p className="mt-3 leading-relaxed text-foreground/70">
+          It looks at a real problem for banks and lenders: complaints arrive as free text, and someone has to read
+          each one, work out what it is about, route it to the right team and spot the urgent ones in time. Done by
+          hand, that is slow and inconsistent. ComplaintFlow automates that first read: it labels each complaint with
+          its product and issue, summarises it with an urgency, and passes a person only the complaints the model is
+          unsure about. How well it does is measured against the labels consumers chose themselves.
+        </p>
+        <p className="mt-3 leading-relaxed text-foreground/70">
           The complaints are real, from the Consumer Financial Protection Bureau&apos;s public{" "}
           <ExternalLink href={CFPB_DATABASE} className="underline underline-offset-2 hover:text-foreground">
             Consumer Complaint Database
