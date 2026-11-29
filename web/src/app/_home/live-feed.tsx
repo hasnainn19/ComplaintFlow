@@ -4,13 +4,12 @@ import { MotionConfig } from "motion/react";
 import { useState } from "react";
 
 import type { RecentComplaint, Stats } from "@/lib/api";
-import { type FeedFilter, type LiveEvent, matchesFilter, newestArrival, progressOf } from "@/lib/live";
+import { type FeedFilter, matchesFilter, newestArrival, progressOf } from "@/lib/live";
 import { useLiveComplaints } from "@/lib/use-live-complaints";
 import { useStats } from "@/lib/use-stats";
 
 import { ComplaintPanel } from "./complaint-panel";
 import { FeedFilters } from "./feed-filters";
-import { EVENT_EDGES, type EdgeId, PipelineDiagram } from "./pipeline-diagram";
 import { PipelineTotals } from "./pipeline-totals";
 import { RecentList } from "./recent-list";
 import { Spotlight } from "./spotlight";
@@ -25,22 +24,9 @@ type Props = {
 
 export function LiveFeed({ initial, initialStats }: Props) {
   const { stats, refreshSoon } = useStats(initialStats);
-  const [pulses, setPulses] = useState<Partial<Record<EdgeId, number>>>({});
 
-  const showEvent = (event: LiveEvent) => {
-    refreshSoon();
-
-    setPulses((current) => {
-      const next = { ...current };
-      for (const edge of EVENT_EDGES[event.name]) {
-        next[edge] = (next[edge] ?? 0) + 1;
-      }
-
-      return next;
-    });
-  };
-
-  const complaints = useLiveComplaints(initial, showEvent);
+  // Every step changes a count, so the totals refresh after each event
+  const complaints = useLiveComplaints(initial, refreshSoon);
 
   const [filter, setFilter] = useState<FeedFilter>("all");
   const spotlight = newestArrival(complaints);
@@ -54,12 +40,7 @@ export function LiveFeed({ initial, initialStats }: Props) {
   return (
     // Animations are skipped for visitors who ask their system for reduced motion
     <MotionConfig reducedMotion="user">
-      {/* The diagram needs room; narrow screens get its counts from the totals below the feed */}
-      <div className="hidden md:block">
-        <PipelineDiagram stats={stats} pulses={pulses} />
-      </div>
-
-      <h3 className="mt-10 text-lg font-semibold">Latest complaints</h3>
+      <h3 className="text-lg font-semibold">Latest complaints</h3>
       <p className="mt-1 text-sm text-foreground/70">
         The newest complaints coming through the pipeline. Select one for more details.
       </p>
