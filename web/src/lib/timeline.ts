@@ -31,7 +31,7 @@ export function timelineSteps(complaint: Complaint): TimelineStep[] {
   // Review only applies to complaints the classifier was unsure about
   const reviewed = complaint.result?.decided_by === "human";
   if (complaint.status === "needs_review" || reviewed) {
-    steps.push(step("Reviewed by a person", "Waiting for a reviewer", timeline.reviewed_at));
+    steps.push(step("Reviewed", "Waiting for a reviewer", timeline.reviewed_at));
   }
 
   return steps;

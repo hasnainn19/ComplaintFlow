@@ -12,7 +12,7 @@ function tiles(stats: Stats): Tile[] {
     { label: "Complaints received", value: formatCount(stats.complaints) },
     { label: "Classified", value: formatCount(stats.classified) },
     { label: "Waiting for review", value: formatCount(stats.needs_review) },
-    { label: "Reviewed by a person", value: formatCount(stats.reviewed) },
+    { label: "Reviewed", value: formatCount(stats.reviewed) },
     {
       label: "Summarised",
       value: formatCount(stats.enriched),

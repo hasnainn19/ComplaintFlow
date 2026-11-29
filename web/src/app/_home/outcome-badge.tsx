@@ -3,7 +3,7 @@ import type { Outcome } from "@/lib/live";
 const BADGES: Partial<Record<Outcome, { label: string; dot: string }>> = {
   classifying: { label: "Classifying", dot: "bg-foreground/30 motion-safe:animate-pulse" },
   waiting: { label: "Waiting for review", dot: "border border-[#fab219]" },
-  reviewed: { label: "Reviewed by a person", dot: "bg-[#fab219]" },
+  reviewed: { label: "Reviewed", dot: "bg-[#fab219]" },
 };
 
 /** Where a complaint has got to, as a dot and a few words, unless it was decided automatically. */
