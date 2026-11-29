@@ -178,6 +178,7 @@ export function PipelineDiagram({ stats, pulses }: Props) {
         zoomOnPinch={false}
         zoomOnDoubleClick={false}
         preventScrolling={false}
+        proOptions={{ hideAttribution: true }}
       />
     </div>
   );
