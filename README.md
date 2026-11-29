@@ -6,7 +6,7 @@ An AI complaint-triage pipeline built on real US consumer complaints about finan
 
 ## How it works
 
-![How a complaint moves through ComplaintFlow: intake, Kafka, the classifier and enrichment workers, the confidence decision, human review and PostgreSQL](docs/architecture.svg)
+![How a complaint moves through ComplaintFlow: Try it and the live demo feed send complaints to Kafka; the classifier and enrichment workers read each one, unsure answers go to human review, results are saved in PostgreSQL, and the demo site reads them through the REST API and a live event stream](docs/architecture.svg)
 
 1. A complaint arrives through the API, or from the replay script, which sends real held-out complaints at a steady rate. It is saved and sent to the `complaints.raw` topic.
 2. The **classifier worker** runs a fine-tuned [ModernBERT](https://huggingface.co/answerdotai/ModernBERT-base) model, exported to ONNX and run on a CPU. It chooses one of 85 product and issue pairs and saves the answer with its confidence. Answers below the confidence threshold (0.30) are marked for review and sent to `complaints.review`.
