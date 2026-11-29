@@ -26,7 +26,7 @@ async function send(previous: TryState, form: FormData): Promise<TryState> {
     state: String(form.get("state") ?? ""),
   };
 
-  const outcome = await submit(form.get("intent") === "sample" ? "sample" : "write", values);
+  const outcome = await submit(values);
 
   return { outcome, followed: outcome.kind === "sent" ? outcome.complaintId : previous.followed };
 }
@@ -140,23 +140,10 @@ export function TryIt({ examples }: { examples: Promise<Sample[]> }) {
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="submit"
-            name="intent"
-            value="write"
             disabled={disabled}
             className="rounded-md bg-foreground px-4 py-2 text-sm font-medium text-background disabled:opacity-50"
           >
             Send my complaint
-          </button>
-          {/* A sample needs nothing typed, so the browser's checks on the fields are skipped */}
-          <button
-            type="submit"
-            name="intent"
-            value="sample"
-            formNoValidate
-            disabled={disabled}
-            className="rounded-md border border-foreground/20 px-4 py-2 text-sm hover:bg-foreground/5 disabled:opacity-50"
-          >
-            Send a real sample instead
           </button>
           {pending && <span className="text-sm text-foreground/60">Sending…</span>}
         </div>

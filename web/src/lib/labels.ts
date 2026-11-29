@@ -1,7 +1,6 @@
 /** How each way a complaint can come in is named on the site. */
 export const SOURCE_LABELS: Record<string, string> = {
   api: "Visitor",
-  sample: "Sample",
   feed: "Demo feed",
   replay: "Replay",
 };

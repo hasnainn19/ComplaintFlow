@@ -50,20 +50,17 @@ export function readReply(
   return { kind: "unavailable", values };
 }
 
-/** Sends the visitor's own complaint, or a real sample one, straight from the browser. */
-export async function submit(intent: "write" | "sample", values: Values): Promise<Outcome> {
+/** Sends the visitor's complaint straight from the browser. */
+export async function submit(values: Values): Promise<Outcome> {
   try {
-    const { data, error, response } =
-      intent === "sample"
-        ? await api.POST("/complaints/samples")
-        : await api.POST("/complaints", {
-            body: {
-              narrative: values.narrative,
-              company: values.company || null,
-              // The API expects capitals; people often type state codes in lower case
-              state: values.state.toUpperCase() || null,
-            },
-          });
+    const { data, error, response } = await api.POST("/complaints", {
+      body: {
+        narrative: values.narrative,
+        company: values.company || null,
+        // The API expects capitals; people often type state codes in lower case
+        state: values.state.toUpperCase() || null,
+      },
+    });
 
     return readReply(response.status, data ?? error, response.headers.get("Retry-After"), values);
   } catch {
