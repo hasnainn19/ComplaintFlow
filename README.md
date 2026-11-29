@@ -119,19 +119,11 @@ uv run python -m evals.run --config evals/configs/classifier.yaml
 
 `--group training` adds PyTorch and transformers for that command; a plain `uv run` leaves them out again. Training took 67 minutes on an RTX 3060: 2 epochs over 97,407 complaints. The export writes a full-precision ONNX model that gives the same answers as the PyTorch model; an 8-bit version was tried and lost most of its accuracy.
 
-## Deployment
-
-The backend runs with Docker Compose on one Oracle Cloud Always Free VM (Ampere A1), and the demo site on Vercel.
+## Production
 
 - `docker-compose.prod.yml` sits on top of `docker-compose.yml`: containers restart after a crash or reboot, logs are capped, and Kafka and PostgreSQL are reachable only by the other containers.
 - [Caddy](https://caddyserver.com/) serves the API over HTTPS and renews its certificate by itself. The API trusts the forwarded visitor address from Caddy alone, so the rate limits count each visitor.
 - Secrets live only in the server's `.env`. The site's one setting, `NEXT_PUBLIC_API_BASE_URL`, is public.
-
-On the server, after filling in `.env` (including `COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml`):
-
-```
-docker compose up -d --build
-```
 
 ## Key decisions
 
@@ -152,8 +144,20 @@ Every choice and changed setting is logged, with its reasons and numbers, in [`d
 - **Trained on the first half of 2026.** Products, issues and the way people describe them change over time.
 - **Accuracy is measured on public CFPB complaints,** not on any bank's own data, and is not good enough for decisions without review.
 
+## Future improvements
+
+| Improvement | What it adds |
+| --- | --- |
+| PDF and scanned-letter intake | Accept a complaint as a PDF or photo, extract the text, then queue it |
+| Response drafting agent | Drafts a reply citing the company's policy, held for human approval |
+| MCP server | Lets an AI assistant query the complaint store safely |
+| Trend and spike detection | Alert when complaints about one company or issue jump week on week |
+| Reviewer feedback loop | Corrections from the review queue become new training and evaluation data |
+| Kubernetes deployment | Autoscale workers by queue length |
+| Metrics dashboard | Prometheus metrics from the API and workers (latency, error rate, queue lag, LLM cost per stage) with a Grafana dashboard |
+| Concurrent summaries | The enrichment worker handles several complaints at once, so summaries keep up when complaints arrive quickly |
+| Measured summary and urgency quality | Score the LLM's summaries and urgency against a set of complaints labelled by hand |
+
 ## Data
 
 [CFPB Consumer Complaint Database](https://www.consumerfinance.gov/data-research/consumer-complaints/), complaints with published text received from January to July 2026. The CFPB publishes complaint text only with the consumer's consent and after removing personal information.
-
-Full project documentation (overview, build phases and build specification): https://claude.ai/artifact/486t1VXKRPEzLoJNTaK7Xn
