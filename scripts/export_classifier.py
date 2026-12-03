@@ -19,7 +19,7 @@ import torch
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 MODEL_DIR = Path("models/classifier/v1")
-CHECK_FILE = Path("data/processed/val.parquet")
+CHECK_FILE = Path("data/processed/validation/val.parquet")
 CHECK_COUNT = 20
 
 

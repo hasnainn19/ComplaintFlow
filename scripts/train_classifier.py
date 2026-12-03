@@ -5,9 +5,10 @@ Usage (from the project root, with a GPU):
     uv run --group training python -m scripts.train_classifier
 
 Starts from a pretrained encoder downloaded from Hugging Face and trains it on
-data/processed/train.parquet to choose one product-issue pair, so it only ever
-gives pairs seen in training. Measures it on val.parquet and saves the model,
-its tokenizer, metadata.json and val_metrics.json to models/classifier/v1/.
+data/processed/training/train.parquet to choose one product-issue pair, so it
+only ever gives pairs seen in training. Measures it on
+data/processed/validation/val.parquet and saves the model, its tokenizer,
+metadata.json and val_metrics.json to models/classifier/v1/.
 """
 
 from __future__ import annotations
@@ -301,8 +302,8 @@ def main() -> None:
     )
 
     columns = ["narrative", "product", "issue"]
-    train_df = pd.read_parquet(args.processed_dir / "train.parquet", columns=columns)
-    val_df = pd.read_parquet(args.processed_dir / "val.parquet", columns=columns)
+    train_df = pd.read_parquet(args.processed_dir / "training" / "train.parquet", columns=columns)
+    val_df = pd.read_parquet(args.processed_dir / "validation" / "val.parquet", columns=columns)
 
     if args.limit:
         # A quick test also validates on fewer complaints, in proportion

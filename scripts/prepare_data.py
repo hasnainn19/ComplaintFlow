@@ -6,7 +6,8 @@ Usage (from the project root):
 Reads every CSV in data/raw/, keeps complaints that have text, maps product
 names, filters to the date range, splits by date, merges rare issues into
 "Other", draws the fixed evaluation samples, and writes everything to
-data/processed/. The resulting dataset is described in data/README.md.
+data/processed/, each split in its own folder (training/, validation/, test/).
+The resulting dataset is described in data/README.md.
 """
 
 from __future__ import annotations
@@ -276,14 +277,17 @@ def write_outputs(data: PreparedData, processed_dir: Path, label_maps_dir: Path)
 
     outputs = {
         "complaints.parquet": data.complaints,
-        "train.parquet": data.train,
-        "val.parquet": data.val,
-        "test.parquet": data.test,
-        "eval_sample_1000.parquet": data.eval_sample,
-        "ci_sample_200.parquet": data.ci_sample,
+        "training/train.parquet": data.train,
+        "validation/val.parquet": data.val,
+        "test/test.parquet": data.test,
+        # Both samples are drawn from the test split, so they live beside it
+        "test/eval_sample_1000.parquet": data.eval_sample,
+        "test/ci_sample_200.parquet": data.ci_sample,
     }
     for name, df in outputs.items():
-        df.to_parquet(processed_dir / name, index=False)
+        path = processed_dir / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        df.to_parquet(path, index=False)
 
     issue_file = {
         "min_train_count": RARE_ISSUE_MIN_TRAIN,

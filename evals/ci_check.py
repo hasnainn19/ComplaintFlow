@@ -24,7 +24,7 @@ from evals.run import latest_classifier_result, run_classifier
 from pipeline.classifier import Classifier
 from pipeline.config import get_settings
 
-CI_SAMPLE = Path("data/processed/ci_sample_200.parquet")
+CI_SAMPLE = Path("data/processed/test/ci_sample_200.parquet")
 
 MAX_ACCURACY_DROP = 0.02
 MIN_AGREEMENT = 0.98

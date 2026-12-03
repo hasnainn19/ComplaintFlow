@@ -3,7 +3,7 @@
 Usage (from the project root):
     uv run python -m scripts.make_samples
 
-Draws complaints from data/processed/test.parquet that are not in the evaluation
+Draws complaints from data/processed/test/test.parquet that are not in the evaluation
 sample, keeping ones short enough to read on a card, and writes them with their
 true CFPB product and issue to data/samples.json, which the API and the demo feed read.
 """
@@ -16,8 +16,8 @@ from typing import Any
 
 import pandas as pd
 
-TEST_FILE = Path("data/processed/test.parquet")
-EVAL_SAMPLE_FILE = Path("data/processed/eval_sample_1000.parquet")
+TEST_FILE = Path("data/processed/test/test.parquet")
+EVAL_SAMPLE_FILE = Path("data/processed/test/eval_sample_1000.parquet")
 OUTPUT = Path("data/samples.json")
 
 SAMPLE_COUNT = 1000

@@ -1,6 +1,6 @@
 # The classifier answers every complaint, run with ONNX on the CPU
 name: classifier
 approach: classifier
-sample_file: data/processed/eval_sample_1000.parquet
+sample_file: data/processed/test/eval_sample_1000.parquet
 classifier_model_dir: models/classifier/v1
 classifier_model_file: model.onnx

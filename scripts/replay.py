@@ -4,7 +4,7 @@ Usage (from the project root, with Docker running):
     uv run python -m scripts.replay --limit 100
     uv run python -m scripts.replay --rate 20
 
-Reads data/processed/test.parquet (complaints the model never saw in training),
+Reads data/processed/test/test.parquet (complaints the model never saw in training),
 saves each complaint with its true CFPB product and issue so results can be
 checked later, and sends it to complaints.raw. Complaints already in the
 database are skipped, so running it again continues where it left off.
@@ -30,7 +30,7 @@ from pipeline.db import connect, insert_complaint
 from pipeline.kafka import TOPIC_RAW, make_producer, send
 from pipeline.schemas import ComplaintMessage
 
-DEFAULT_FILE = Path("data/processed/test.parquet")
+DEFAULT_FILE = Path("data/processed/test/test.parquet")
 
 
 def missing(value: Any) -> bool:
