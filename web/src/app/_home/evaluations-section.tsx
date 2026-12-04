@@ -3,8 +3,10 @@ import { Suspense } from "react";
 
 import { Skeleton } from "@/components/skeleton";
 import { Unavailable } from "@/components/unavailable";
+import type { ThresholdRow } from "@/lib/api";
 import { getEvalSummary } from "@/lib/data";
 import { formatPercent } from "@/lib/format";
+import { oneIn, rowAt } from "@/lib/threshold";
 
 import { ApproachTable } from "./approach-table";
 import { ConfusionMatrix } from "./confusion-matrix";
@@ -65,8 +67,10 @@ export function EvaluationsSection() {
           Choosing the confidence threshold
         </h3>
         <p className="mt-1 max-w-3xl text-sm text-foreground/70">
-          Answers below the threshold go to a person instead of being decided automatically. Raising it
-          makes the answers kept more accurate, at the cost of more complaints to review.
+          Answers below the threshold go to a person instead of being decided automatically. Raising it makes
+          the answers decided automatically more accurate but sends more complaints to review, so choosing it is
+          a trade-off between accuracy and how much a person has to check. It is chosen on the validation set,
+          so the test set stays untouched for the scores above.
         </p>
 
         <div className="mt-4">
@@ -120,8 +124,12 @@ async function Threshold() {
     return <p className="text-sm text-foreground/60">No threshold sweep has been saved yet.</p>;
   }
 
+  const current = rowAt(sweep.rows, sweep.current_threshold);
+
   return (
     <>
+      {current && <ThresholdChoice row={current} />}
+
       <ThresholdChart rows={sweep.rows} currentThreshold={sweep.current_threshold} />
 
       <details className="mt-4 text-sm">
@@ -161,5 +169,29 @@ async function Threshold() {
         </div>
       </details>
     </>
+  );
+}
+
+function ThresholdChoice({ row }: { row: ThresholdRow }) {
+  const reviewed = oneIn(row.review_rate);
+
+  return (
+    <p className="mb-4 max-w-3xl text-sm">
+      The threshold is set to <strong>{row.threshold.toFixed(2)}</strong>
+      {reviewed && (
+        <>
+          , which sends about <strong>1 complaint in {reviewed}</strong> to review: a queue one person can keep up
+          with
+        </>
+      )}
+      .
+      {row.reviewed_issue_accuracy !== null && (
+        <>
+          {" "}
+          Only {formatPercent(row.reviewed_issue_accuracy)} of the answers sent there had the right issue, so
+          reviewers mostly fix real mistakes.
+        </>
+      )}
+    </p>
   );
 }
