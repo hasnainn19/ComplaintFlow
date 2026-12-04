@@ -18,6 +18,13 @@ def test_the_committed_config_loads():
     assert (config.name, config.approach) == ("classifier", "classifier")
 
 
+def test_the_committed_validation_config_runs_on_the_validation_split():
+    config = load_config(CONFIG_DIR / "classifier-validation.yaml")
+
+    assert config.split == "validation"
+    assert config.sample_file == Path("data/processed/validation/val.parquet")
+
+
 def test_unknown_key_is_rejected(tmp_path):
     path = tmp_path / "typo.yaml"
     path.write_text("name: classifier\napproach: classifier\nsplit: test\nsample_file: s.parquet\nlimt: 20\n")

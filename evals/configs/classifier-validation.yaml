@@ -1,0 +1,7 @@
+# The classifier on every validation complaint, to choose settings such as the confidence threshold
+name: classifier
+approach: classifier
+split: validation
+sample_file: data/processed/validation/val.parquet
+classifier_model_dir: models/classifier/v1
+classifier_model_file: model.onnx
