@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from evals import metrics
-from evals.run import RESULTS_DIR, git_commit, latest_classifier_result
+from evals.run_evaluation import RESULTS_DIR, git_commit, latest_classifier_result
 from pipeline.config import Settings
 
 # 0.00 sends nothing to review; above 0.95 almost every answer would go

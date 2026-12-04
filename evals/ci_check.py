@@ -20,7 +20,7 @@ from typing import Any
 import pandas as pd
 
 from evals import metrics
-from evals.run import latest_classifier_result, run_classifier
+from evals.run_evaluation import latest_classifier_result, run_classifier
 from pipeline.classifier import Classifier
 from pipeline.config import get_settings
 

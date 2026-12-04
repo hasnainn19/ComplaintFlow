@@ -115,7 +115,7 @@ With a GPU, after `prepare_data`:
 ```
 uv run --group training python -m scripts.train_classifier
 uv run --group training python -m scripts.export_classifier
-uv run python -m evals.run --config evals/configs/classifier.yaml
+uv run python -m evals.run_evaluation --config evals/configs/classifier.yaml
 ```
 
 `--group training` adds PyTorch and transformers for that command; a plain `uv run` leaves them out again. Training took 67 minutes on an RTX 3060: 2 epochs over 97,407 complaints. The export writes a full-precision ONNX model that gives the same answers as the PyTorch model; an 8-bit version was tried and lost most of its accuracy.

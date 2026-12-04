@@ -1,4 +1,4 @@
-"""Unit tests for evals/run.py, with a stub classifier and a small sample."""
+"""Unit tests for evals/run_evaluation.py, with a stub classifier and a small sample."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pandas as pd
 import pytest
 
-from evals import run
+from evals import run_evaluation
 from evals.config import EvalConfig
 
 SAMPLE = pd.DataFrame(
@@ -31,7 +31,7 @@ class StubClassifier:
 
 
 def test_classifier_rows_have_the_answer_its_confidence_and_timing():
-    rows = run.run_classifier(SAMPLE, StubClassifier())
+    rows = run_evaluation.run_classifier(SAMPLE, StubClassifier())
 
     first = rows[0]
     assert first["complaint_id"] == "3"
@@ -42,7 +42,7 @@ def test_classifier_rows_have_the_answer_its_confidence_and_timing():
 
 
 def test_score_compares_answers_with_the_true_labels():
-    scores = run.score(run.run_classifier(SAMPLE, StubClassifier()))
+    scores = run_evaluation.score(run_evaluation.run_classifier(SAMPLE, StubClassifier()))
 
     # Right on the two credit card complaints, wrong on the mortgage one
     assert scores["product_accuracy"] == pytest.approx(2 / 3)
@@ -53,9 +53,10 @@ def test_score_compares_answers_with_the_true_labels():
 
 
 def test_result_has_the_header_metrics_and_rows_sorted_by_complaint_id(monkeypatch):
-    monkeypatch.setattr(run, "git_commit", lambda: {"commit": "abc123", "uncommitted_changes": False})
+    monkeypatch.setattr(run_evaluation, "git_commit", lambda: {"commit": "abc123", "uncommitted_changes": False})
 
-    result = run.build_result(CONFIG, run.run_classifier(SAMPLE, StubClassifier()))
+    rows = run_evaluation.run_classifier(SAMPLE, StubClassifier())
+    result = run_evaluation.build_result(CONFIG, rows)
 
     assert (result["name"], result["approach"], result["sample_size"]) == ("classifier", "classifier", 3)
     assert result["git"]["commit"] == "abc123"
@@ -64,10 +65,11 @@ def test_result_has_the_header_metrics_and_rows_sorted_by_complaint_id(monkeypat
 
 
 def test_saved_result_is_named_by_config_and_time_and_reads_back(monkeypatch, tmp_path):
-    monkeypatch.setattr(run, "git_commit", lambda: {"commit": "abc123", "uncommitted_changes": False})
-    result = run.build_result(CONFIG, run.run_classifier(SAMPLE, StubClassifier()))
+    monkeypatch.setattr(run_evaluation, "git_commit", lambda: {"commit": "abc123", "uncommitted_changes": False})
+    rows = run_evaluation.run_classifier(SAMPLE, StubClassifier())
+    result = run_evaluation.build_result(CONFIG, rows)
 
-    path = run.save_result(result, tmp_path)
+    path = run_evaluation.save_result(result, tmp_path)
 
     assert path.name.startswith("classifier-") and path.name.endswith("Z.json")
     assert json.loads(path.read_text()) == result
@@ -78,7 +80,7 @@ def test_limit_takes_the_first_complaints(tmp_path):
     SAMPLE.to_parquet(sample_file)
     config = EvalConfig(name="classifier", approach="classifier", sample_file=sample_file, limit=2)
 
-    assert len(run.load_sample(config)) == 2
+    assert len(run_evaluation.load_sample(config)) == 2
 
 
 def test_latest_classifier_result_is_the_newest_file(tmp_path):
@@ -90,4 +92,6 @@ def test_latest_classifier_result_is_the_newest_file(tmp_path):
     for name in names:
         (tmp_path / name).write_text("{}")
 
-    assert run.latest_classifier_result(tmp_path).name == "classifier-2026-11-21T00-00-00Z.json"
+    latest = run_evaluation.latest_classifier_result(tmp_path)
+
+    assert latest.name == "classifier-2026-11-21T00-00-00Z.json"
