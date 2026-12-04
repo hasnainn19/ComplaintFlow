@@ -7,6 +7,7 @@ import { getEvalSummary } from "@/lib/data";
 import { formatPercent } from "@/lib/format";
 
 import { ApproachTable } from "./approach-table";
+import { ConfusionMatrix } from "./confusion-matrix";
 import { ThresholdChart } from "./threshold-chart";
 
 export function EvaluationsSection() {
@@ -17,8 +18,8 @@ export function EvaluationsSection() {
           Model evaluations
         </h2>
         <p className="mt-2 max-w-3xl text-foreground/70">
-          How the classifier compares with the other approaches tried, and how the confidence threshold was
-          chosen.
+          How the classifier compares with the other approaches tried, where it goes wrong, and how the
+          confidence threshold was chosen.
         </p>
       </header>
 
@@ -35,6 +36,25 @@ export function EvaluationsSection() {
           <Unavailable message="The evaluation results are currently unavailable.">
             <Suspense fallback={<Skeleton className="h-64" />}>
               <Approaches />
+            </Suspense>
+          </Unavailable>
+        </div>
+      </section>
+
+      <section aria-labelledby="confusion-heading" className="mt-10">
+        <h3 id="confusion-heading" className="text-lg font-semibold">
+          Confusion matrix
+        </h3>
+        <p className="mt-1 max-w-3xl text-sm text-foreground/70">
+          The classifier&apos;s product answers on the test set. Each row is a true product and each column the
+          product the classifier chose, so the diagonal holds the correct answers and every other cell is a
+          mistake. Darker cells hold a larger share of their row.
+        </p>
+
+        <div className="mt-4">
+          <Unavailable message="The confusion matrix is currently unavailable.">
+            <Suspense fallback={<Skeleton className="h-96" />}>
+              <Confusion />
             </Suspense>
           </Unavailable>
         </div>
@@ -79,6 +99,17 @@ async function Approaches() {
       )}
     </>
   );
+}
+
+async function Confusion() {
+  await connection();
+  const { product_confusion: confusion } = await getEvalSummary();
+
+  if (!confusion) {
+    return <p className="text-sm text-foreground/60">No confusion matrix has been saved yet.</p>;
+  }
+
+  return <ConfusionMatrix labels={confusion.labels} matrix={confusion.matrix} />;
 }
 
 async function Threshold() {

@@ -19,6 +19,7 @@ export type Stats = Schemas["StatsOut"];
 export type EvalSummary = Schemas["EvalSummaryOut"];
 export type Approach = Schemas["ApproachOut"];
 export type ThresholdRow = Schemas["ThresholdRowOut"];
+export type Confusion = Schemas["ConfusionMatrixOut"];
 
 export type Sample = Schemas["SampleOut"];
 export type RecentComplaint = Schemas["RecentComplaintOut"];
