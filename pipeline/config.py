@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -48,9 +48,18 @@ class Settings(BaseSettings):
     # Demo site and API limits
     llm_daily_cap: int = 500
     try_it_limit_per_hour: int = 10
-    # Demo feed: seconds between samples, and days its complaints are kept
-    feed_interval_seconds: float = 60.0
+    # Demo feed: the seconds between samples are drawn at random between these two, so complaints
+    # do not arrive on a fixed beat; and the days its complaints are kept
+    feed_min_interval_seconds: float = 15.0
+    feed_max_interval_seconds: float = 120.0
     feed_retention_days: int = 7
+
+    @model_validator(mode="after")
+    def check_feed_intervals(self) -> Settings:
+        if self.feed_min_interval_seconds > self.feed_max_interval_seconds:
+            raise ValueError("FEED_MIN_INTERVAL_SECONDS must not be more than FEED_MAX_INTERVAL_SECONDS")
+
+        return self
 
     @property
     def retry_delays(self) -> list[int]:

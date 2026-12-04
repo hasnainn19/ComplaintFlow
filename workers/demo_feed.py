@@ -1,4 +1,4 @@
-"""Send a real complaint through the pipeline at a steady interval, so the demo site always shows activity.
+"""Send a real complaint through the pipeline at random intervals, so the demo site always shows activity.
 
 Usage (from the project root, with Docker running):
     uv run python -m workers.demo_feed
@@ -15,6 +15,7 @@ already have a summary, so visitors keep the rest.
 from __future__ import annotations
 
 import logging
+import random
 import time
 from typing import Any
 
@@ -84,6 +85,12 @@ def feed_once(conn: psycopg.Connection, producer: Producer, pool: list[dict[str,
     return complaint.complaint_id
 
 
+def next_interval(settings: Settings) -> float:
+    """Seconds until the next sample, drawn at random so complaints do not arrive on a fixed beat."""
+
+    return random.uniform(settings.feed_min_interval_seconds, settings.feed_max_interval_seconds)
+
+
 def wait(stop: StopRequest, seconds: float) -> None:
     """Sleep, waking early if asked to stop, so stopping never waits a full interval."""
 
@@ -97,7 +104,11 @@ def run(settings: Settings | None = None) -> None:
 
     conn = connect(settings)
     producer = make_producer(settings)
-    log.info("Sending a sample every %s s", settings.feed_interval_seconds)
+    log.info(
+        "Sending a sample every %s to %s s",
+        settings.feed_min_interval_seconds,
+        settings.feed_max_interval_seconds,
+    )
 
     stop = StopRequest()
     next_cleanup = time.monotonic()
@@ -118,7 +129,7 @@ def run(settings: Settings | None = None) -> None:
                 # Postgres or Kafka is down; the next complaint tries again
                 log.exception("Could not send a complaint")
 
-            wait(stop, settings.feed_interval_seconds)
+            wait(stop, next_interval(settings))
 
     except KeyboardInterrupt:
         log.info("Stopping immediately")

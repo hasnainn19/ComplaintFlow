@@ -105,7 +105,7 @@ services:
     <<: *app
     command: ["python", "-m", "workers.retry_worker"]
 
-  # Sends a real complaint every few seconds for the demo site; only starts with --profile demo
+  # Sends real complaints at short, random intervals for the demo site; only starts with --profile demo
   demo-feed:
     <<: *app
     command: ["python", "-m", "workers.demo_feed"]

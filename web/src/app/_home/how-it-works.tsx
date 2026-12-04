@@ -12,7 +12,7 @@ const STEPS: { title: string; body: ReactNode }[] = [
     title: "Intake",
     body: (
       <>
-        Complaints come from the Try it box or from the demo feed, which sends a real CFPB complaint every minute.
+        Complaints come from the Try it box or from the demo feed, which sends real CFPB complaints at short, random intervals.
         A FastAPI service saves each one to PostgreSQL, publishes it to Kafka and replies straight away.
       </>
     ),

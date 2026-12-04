@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import pytest
+
 from pipeline import samples
+from pipeline.config import Settings
 from pipeline.db import narrative_hash
 from pipeline.schemas import ComplaintMessage
 from workers import demo_feed
@@ -80,3 +83,17 @@ def test_a_sample_comes_from_the_given_pool():
     _, sample = samples.sample_complaint([OTHER])
 
     assert sample == OTHER
+
+
+def test_the_interval_is_random_within_the_settings_bounds():
+    settings = Settings(_env_file=None, feed_min_interval_seconds=15, feed_max_interval_seconds=120)
+
+    intervals = [demo_feed.next_interval(settings) for _ in range(200)]
+
+    assert all(15 <= seconds <= 120 for seconds in intervals)
+    assert len(set(intervals)) > 1
+
+
+def test_a_minimum_interval_above_the_maximum_is_rejected():
+    with pytest.raises(ValueError, match="FEED_MIN_INTERVAL_SECONDS"):
+        Settings(_env_file=None, feed_min_interval_seconds=200, feed_max_interval_seconds=120)
