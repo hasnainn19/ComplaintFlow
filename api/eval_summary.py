@@ -54,6 +54,12 @@ def approach_summary(name: str, path: Path) -> dict[str, Any]:
     }
 
 
+def confusion_summary(path: Path) -> dict[str, Any]:
+    """The product confusion matrix of a saved run: matrix[i][j] counts true labels[i] chosen as labels[j]."""
+
+    return json.loads(path.read_text())["metrics"]["product_confusion"]
+
+
 def threshold_summary(path: Path) -> dict[str, Any]:
     saved = json.loads(path.read_text())
 
@@ -65,21 +71,26 @@ def threshold_summary(path: Path) -> dict[str, Any]:
 
 @lru_cache
 def load_summary(results_dir: Path = RESULTS_DIR) -> dict[str, Any]:
-    """Every approach's newest run, and the newest confidence threshold sweep.
+    """Every approach's newest run, the product confusion matrix of the approach in use,
+    and the newest confidence threshold sweep.
 
-    An approach without a saved run is left out, and the sweep is None if there is none.
+    An approach without a saved run is left out; the matrix and the sweep are None if there is none.
     Read once per process: the files only change with a new deployment.
     """
 
     approaches = []
+    in_use_run = None
     for name in APPROACHES:
         path = newest(list((results_dir / TEST_RUNS).glob(f"{name}-*.json")))
         if path is not None:
             approaches.append(approach_summary(name, path))
+            if name == IN_USE:
+                in_use_run = path
 
     sweep = newest(list((results_dir / THRESHOLD_TUNING).glob("confidence-threshold-*/results.json")))
 
     return {
         "approaches": approaches,
+        "product_confusion": confusion_summary(in_use_run) if in_use_run else None,
         "confidence_threshold": threshold_summary(sweep) if sweep else None,
     }

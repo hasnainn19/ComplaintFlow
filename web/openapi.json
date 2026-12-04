@@ -247,7 +247,7 @@
     "/evals/summary": {
       "get": {
         "summary": "Get Eval Summary",
-        "description": "The scores of every approach compared on the same evaluation sample, and the confidence threshold sweep.",
+        "description": "The scores of every approach compared on the same evaluation sample, the confusion matrix of the\nclassifier's product answers on it, and the confidence threshold sweep.",
         "operationId": "get_eval_summary_evals_summary_get",
         "responses": {
           "200": {
@@ -741,6 +741,34 @@
         ],
         "title": "ConfidenceThresholdOut"
       },
+      "ConfusionMatrixOut": {
+        "properties": {
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Labels"
+          },
+          "matrix": {
+            "items": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Matrix"
+          }
+        },
+        "type": "object",
+        "required": [
+          "labels",
+          "matrix"
+        ],
+        "title": "ConfusionMatrixOut",
+        "description": "matrix[i][j] counts complaints whose true product is labels[i] and that were classified as labels[j]."
+      },
       "EnrichmentOut": {
         "properties": {
           "urgency": {
@@ -779,6 +807,16 @@
             "type": "array",
             "title": "Approaches"
           },
+          "product_confusion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfusionMatrixOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "confidence_threshold": {
             "anyOf": [
               {
@@ -793,6 +831,7 @@
         "type": "object",
         "required": [
           "approaches",
+          "product_confusion",
           "confidence_threshold"
         ],
         "title": "EvalSummaryOut"

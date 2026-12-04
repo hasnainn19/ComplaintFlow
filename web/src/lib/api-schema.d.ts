@@ -141,7 +141,8 @@ export interface paths {
         };
         /**
          * Get Eval Summary
-         * @description The scores of every approach compared on the same evaluation sample, and the confidence threshold sweep.
+         * @description The scores of every approach compared on the same evaluation sample, the confusion matrix of the
+         *     classifier's product answers on it, and the confidence threshold sweep.
          */
         get: operations["get_eval_summary_evals_summary_get"];
         put?: never;
@@ -356,6 +357,16 @@ export interface components {
             rows: components["schemas"]["ThresholdRowOut"][];
         };
         /**
+         * ConfusionMatrixOut
+         * @description matrix[i][j] counts complaints whose true product is labels[i] and that were classified as labels[j].
+         */
+        ConfusionMatrixOut: {
+            /** Labels */
+            labels: string[];
+            /** Matrix */
+            matrix: number[][];
+        };
+        /**
          * EnrichmentOut
          * @description The LLM's summary and urgency as shown to callers; costs and token counts stay internal.
          */
@@ -374,6 +385,7 @@ export interface components {
         EvalSummaryOut: {
             /** Approaches */
             approaches: components["schemas"]["ApproachOut"][];
+            product_confusion: components["schemas"]["ConfusionMatrixOut"] | null;
             confidence_threshold: components["schemas"]["ConfidenceThresholdOut"] | null;
         };
         /** HTTPValidationError */

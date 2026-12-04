@@ -52,6 +52,13 @@ class ApproachOut(BaseModel):
     p95_ms: float
 
 
+class ConfusionMatrixOut(BaseModel):
+    """matrix[i][j] counts complaints whose true product is labels[i] and that were classified as labels[j]."""
+
+    labels: list[str]
+    matrix: list[list[int]]
+
+
 class ThresholdRowOut(BaseModel):
     """What sending every answer below this confidence to review gives; None where nothing is left to score."""
 
@@ -70,6 +77,8 @@ class ConfidenceThresholdOut(BaseModel):
 
 class EvalSummaryOut(BaseModel):
     approaches: list[ApproachOut]
+    # The product answers of the approach in use, on the same evaluation sample
+    product_confusion: ConfusionMatrixOut | None
     confidence_threshold: ConfidenceThresholdOut | None
 
 
@@ -82,6 +91,8 @@ def get_stats(conn: psycopg.Connection = Depends(get_conn)) -> StatsOut:
 
 @router.get("/evals/summary", response_model=EvalSummaryOut)
 def get_eval_summary() -> EvalSummaryOut:
-    """The scores of every approach compared on the same evaluation sample, and the confidence threshold sweep."""
+    """The scores of every approach compared on the same evaluation sample, the confusion matrix of the
+    classifier's product answers on it, and the confidence threshold sweep.
+    """
 
     return EvalSummaryOut.model_validate(load_summary())
