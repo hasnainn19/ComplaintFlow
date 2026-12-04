@@ -8,7 +8,7 @@ An AI complaint-triage pipeline built on real US consumer complaints about finan
 
 ![How a complaint moves through ComplaintFlow: Try it and the live demo feed send complaints to Kafka; the classifier and enrichment workers read each one, unsure answers go to human review, results are saved in PostgreSQL, and the demo site reads them through the REST API and a live event stream](docs/architecture.svg)
 
-1. A complaint arrives through the API (which the site's Try it form uses) or from the live demo feed, which sends real CFPB complaints at short, random intervals. Locally, the replay script can also send real held-out complaints at a steady rate. Each complaint is saved and sent to the `complaints.raw` topic.
+1. A complaint arrives through the API (which the site's Try it form uses) or from the live demo feed, which sends real CFPB complaints at short, random intervals. Locally, the replay script can also send real, unseen complaints from the test set at a steady rate. Each complaint is saved and sent to the `complaints.raw` topic.
 2. The **classifier worker** runs a fine-tuned [ModernBERT](https://huggingface.co/answerdotai/ModernBERT-base) model, exported to ONNX and run on a CPU. It chooses one of 85 product and issue pairs and saves the answer with its confidence. Answers below the confidence threshold (0.30) are marked for review and sent to `complaints.review`.
 3. The **enrichment worker** reads the same topic in its own consumer group and asks an LLM (OpenAI) for a two-sentence summary and an urgency of low, medium or high. A repeated complaint text reuses the earlier answer, and a daily cap limits LLM calls. If the LLM is unavailable, the complaint is still classified, just without a summary.
 4. A failure that might clear on its own (a database restart, an LLM timeout) goes through the **retry topic** with growing delays; a message that keeps failing is parked on the dead-letter topic. Workers commit a message only after its result is saved, and saving the same complaint twice does nothing, so a crashed worker loses nothing and duplicates nothing.
@@ -16,7 +16,7 @@ An AI complaint-triage pipeline built on real US consumer complaints about finan
 
 ## Results
 
-All four approaches were run on the same 1,000 unseen complaints from the test set, received after every training complaint. Each saved run, with its git commit and one row per complaint, is in [`evals/results/classifications/test/`](evals/results/classifications/test/).
+All four approaches were run on the same 1,000 complaints from the test set, received after every training complaint. Each saved run, with its git commit and one row per complaint, is in [`evals/results/classifications/test/`](evals/results/classifications/test/).
 
 | Approach | Product accuracy | Issue accuracy | Issue macro-F1 | Cost per 1,000 | Median latency |
 | --- | --- | --- | --- | --- | --- |
