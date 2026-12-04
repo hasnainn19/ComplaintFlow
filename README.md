@@ -16,7 +16,7 @@ An AI complaint-triage pipeline built on real US consumer complaints about finan
 
 ## Results
 
-All four approaches were run on the same 1,000 held-out complaints, received after every training complaint. Each saved run, with its git commit and one row per complaint, is in [`evals/results/classifications/test/`](evals/results/classifications/test/).
+All four approaches were run on the same 1,000 unseen complaints from the test set, received after every training complaint. Each saved run, with its git commit and one row per complaint, is in [`evals/results/classifications/test/`](evals/results/classifications/test/).
 
 | Approach | Product accuracy | Issue accuracy | Issue macro-F1 | Cost per 1,000 | Median latency |
 | --- | --- | --- | --- | --- | --- |
@@ -26,6 +26,12 @@ All four approaches were run on the same 1,000 held-out complaints, received aft
 | **Fine-tuned ModernBERT (ONNX, CPU)** | **0.849** | **0.586** | **0.474** | **$0** | 220 ms |
 
 Accuracy is over every answer, before any review. The fine-tuned classifier is the most accurate on all three measures and costs nothing per complaint, so it replaced the hybrid; the earlier approaches are kept under the git tag `hybrid-pipeline`. Issue accuracy is moderate for every approach: there are 50 issues plus "Other", and many overlap (several products share similar issue names).
+
+### Confusion matrix
+
+![The classifier's product answers on the test set: each row is a true product and each column the product chosen, shaded by the share of the row](evals/results/confusion_matrix/classifier-2026-11-21T04-43-50Z-product.png)
+
+Each row is a true product and each column the product the classifier chose on the test set, with cells shaded by the share of their row. Most mistakes are between products that overlap in real life: checking or savings accounts and money transfers are confused most often (34 complaints between them), since a failed transfer out of a bank account could fit either, followed by credit cards and checking or savings accounts (19). The smallest products do worst: prepaid cards (4 of 15 right, 7 taken for checking or savings) and debt or credit management (5 of 15, 5 taken for debt collection) had the fewest training examples. The issue matrix, with 51 labels, is saved in the run's JSON rather than drawn.
 
 ### Choosing the confidence threshold
 
