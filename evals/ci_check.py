@@ -20,7 +20,7 @@ from typing import Any
 import pandas as pd
 
 from evals import metrics
-from evals.run_evaluation import latest_classifier_result, run_classifier
+from evals.run_evaluation import TEST_RESULTS_DIR, latest_classifier_result, run_classifier
 from pipeline.classifier import Classifier
 from pipeline.config import get_settings
 
@@ -77,7 +77,7 @@ def main() -> None:
     sample = pd.read_parquet(CI_SAMPLE, columns=["complaint_id", "narrative", "product", "issue"])
     classifier = Classifier.load(get_settings().classifier_model_dir)
 
-    saved_path = latest_classifier_result()
+    saved_path = latest_classifier_result(TEST_RESULTS_DIR)
     saved_rows = json.loads(saved_path.read_text())["rows"]
 
     comparison = compare(run_classifier(sample, classifier), saved_rows)

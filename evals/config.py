@@ -18,6 +18,8 @@ class EvalConfig(BaseModel):
     # Saved with every result, so older result files from other approaches stay distinguishable
     approach: Literal["classifier"]
 
+    # The data split the sample comes from; the result is saved in evals/results/<split>/
+    split: Literal["validation", "test"]
     sample_file: Path
     # Classify only the first this many complaints, for a quick trial run
     limit: int | None = Field(default=None, gt=0)

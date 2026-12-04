@@ -20,12 +20,15 @@ def save_run(results_dir: Path, name: str, stamp: str, product_accuracy: float) 
     }
     run = {"created_at": "2026-11-21T04:43:50+00:00", "sample_size": 1000, "metrics": metrics, "rows": []}
 
-    (results_dir / f"{name}-{stamp}.json").write_text(json.dumps(run))
+    folder = results_dir / "test"
+    folder.mkdir(exist_ok=True)
+
+    (folder / f"{name}-{stamp}.json").write_text(json.dumps(run))
 
 
 def save_sweep(results_dir: Path, stamp: str) -> None:
-    folder = results_dir / f"confidence-threshold-{stamp}"
-    folder.mkdir()
+    folder = results_dir / "test" / f"confidence-threshold-{stamp}"
+    folder.mkdir(parents=True)
     row = {
         "threshold": 0.3,
         "review_rate": 0.074,

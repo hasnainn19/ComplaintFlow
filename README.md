@@ -16,7 +16,7 @@ An AI complaint-triage pipeline built on real US consumer complaints about finan
 
 ## Results
 
-All four approaches were run on the same 1,000 held-out complaints, received after every training complaint. Each saved run, with its git commit and one row per complaint, is in [`evals/results/`](evals/results/).
+All four approaches were run on the same 1,000 held-out complaints, received after every training complaint. Each saved run, with its git commit and one row per complaint, is in [`evals/results/test/`](evals/results/test/).
 
 | Approach | Product accuracy | Issue accuracy | Issue macro-F1 | Cost per 1,000 | Median latency |
 | --- | --- | --- | --- | --- | --- |
@@ -40,9 +40,9 @@ Answers with a confidence below the confidence threshold go to a person. Raising
 | 0.50 | 29.0% | 0.910 | 0.700 | 0.307 |
 | 0.60 | 42.9% | 0.932 | 0.743 | 0.378 |
 
-![Accuracy of the answers kept, against the share sent to review](evals/results/confidence-threshold-2026-11-22T07-34-08Z/accuracy-against-review-rate.png)
+![Accuracy of the answers kept, against the share sent to review](evals/results/test/confidence-threshold-2026-11-22T07-34-08Z/accuracy-against-review-rate.png)
 
-Accuracy rises at a fairly steady rate as more is reviewed, so the curve does not pick a threshold; review capacity does. The threshold is 0.30: about 1 complaint in 14 goes to review, a queue one person can keep up with, and only about 30% of those answers were right, so reviewers mostly correct real mistakes. A team with more review capacity would do well at 0.50. The full sweep is in [`evals/results/confidence-threshold-2026-11-22T07-34-08Z/`](evals/results/confidence-threshold-2026-11-22T07-34-08Z/).
+Accuracy rises at a fairly steady rate as more is reviewed, so the curve does not pick a threshold; review capacity does. The threshold is 0.30: about 1 complaint in 14 goes to review, a queue one person can keep up with, and only about 30% of those answers were right, so reviewers mostly correct real mistakes. A team with more review capacity would do well at 0.50. The full sweep is in [`evals/results/test/confidence-threshold-2026-11-22T07-34-08Z/`](evals/results/test/confidence-threshold-2026-11-22T07-34-08Z/).
 
 ## Running it locally
 

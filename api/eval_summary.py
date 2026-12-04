@@ -9,6 +9,9 @@ from typing import Any
 
 RESULTS_DIR = Path(__file__).parents[1] / "evals" / "results"
 
+# The approaches are compared on test runs, the final scores
+TEST_FOLDER = "test"
+
 # Every approach compared on the same evaluation sample, in the order they were tried,
 # keyed by the name its result files start with
 APPROACHES = {
@@ -68,11 +71,11 @@ def load_summary(results_dir: Path = RESULTS_DIR) -> dict[str, Any]:
 
     approaches = []
     for name in APPROACHES:
-        path = newest(list(results_dir.glob(f"{name}-*.json")))
+        path = newest(list((results_dir / TEST_FOLDER).glob(f"{name}-*.json")))
         if path is not None:
             approaches.append(approach_summary(name, path))
 
-    sweep = newest(list(results_dir.glob("confidence-threshold-*/results.json")))
+    sweep = newest(list((results_dir / TEST_FOLDER).glob("confidence-threshold-*/results.json")))
 
     return {
         "approaches": approaches,

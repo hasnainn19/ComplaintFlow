@@ -20,7 +20,7 @@ SAMPLE = pd.DataFrame(
     }
 )
 
-CONFIG = EvalConfig(name="classifier", approach="classifier", sample_file="unused.parquet")
+CONFIG = EvalConfig(name="classifier", approach="classifier", split="test", sample_file="unused.parquet")
 
 
 class StubClassifier:
@@ -78,7 +78,9 @@ def test_saved_result_is_named_by_config_and_time_and_reads_back(monkeypatch, tm
 def test_limit_takes_the_first_complaints(tmp_path):
     sample_file = tmp_path / "sample.parquet"
     SAMPLE.to_parquet(sample_file)
-    config = EvalConfig(name="classifier", approach="classifier", sample_file=sample_file, limit=2)
+    config = EvalConfig(
+        name="classifier", approach="classifier", split="test", sample_file=sample_file, limit=2
+    )
 
     assert len(run_evaluation.load_sample(config)) == 2
 

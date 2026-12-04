@@ -2,14 +2,14 @@
 
 Usage (from the project root):
     uv run python -m evals.confidence_threshold
-    uv run python -m evals.confidence_threshold --result evals/results/classifier-2026-11-21T04-43-50Z.json
+    uv run python -m evals.confidence_threshold --result evals/results/test/classifier-2026-11-21T04-43-50Z.json
 
 For each threshold, answers below it count as sent to review. Works out the share
 sent to review, how accurate the kept answers are, and how accurate the ones sent to
 review were: what each share of review buys, and whether review catches answers that
 really were wrong. Makes no model calls: the confidence of every answer is already in
-the saved run. Prints a table and saves a folder in evals/results/ holding the
-numbers (results.json) and a chart of accuracy against the share sent to review.
+the saved run. Prints a table and saves a folder beside the run holding the numbers
+(results.json) and a chart of accuracy against the share sent to review.
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from evals import metrics
-from evals.run_evaluation import RESULTS_DIR, git_commit, latest_classifier_result
+from evals.run_evaluation import TEST_RESULTS_DIR, git_commit, latest_classifier_result
 from pipeline.config import Settings
 
 # 0.00 sends nothing to review; above 0.95 almost every answer would go
@@ -201,15 +201,18 @@ def style(ax, title: str, xlabel: str, ylabel: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--result", type=Path, default=None, help="a saved classifier run; the newest by default")
+    parser.add_argument(
+        "--result", type=Path, default=None, help="a saved classifier run; the newest test run by default"
+    )
     args = parser.parse_args()
 
-    source = args.result or latest_classifier_result()
+    source = args.result or latest_classifier_result(TEST_RESULTS_DIR)
     saved = json.loads(source.read_text())
     table = sweep(saved["rows"], THRESHOLDS)
 
     created_at = datetime.now(timezone.utc)
-    folder = RESULTS_DIR / f"confidence-threshold-{created_at.strftime('%Y-%m-%dT%H-%M-%SZ')}"
+    # Saved beside the run it was worked out from
+    folder = source.parent / f"confidence-threshold-{created_at.strftime('%Y-%m-%dT%H-%M-%SZ')}"
     folder.mkdir(parents=True)
 
     result = {

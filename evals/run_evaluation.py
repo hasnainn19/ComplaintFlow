@@ -5,8 +5,8 @@ Usage (from the project root):
     uv run python -m evals.run_evaluation --config evals/configs/classifier.yaml --limit 50
 
 Classifies a fixed sample of held-out complaints, scores the answers against the
-true CFPB labels, and saves one JSON file in evals/results/: the config, the git
-commit, the metrics, and one row per complaint.
+true CFPB labels, and saves one JSON file in evals/results/<split>/, the split the
+sample comes from: the config, the git commit, the metrics, and one row per complaint.
 """
 
 from __future__ import annotations
@@ -26,6 +26,10 @@ from evals.config import EvalConfig, load_config
 from pipeline.classifier import Classifier
 
 RESULTS_DIR = Path("evals/results")
+
+# Validation runs are for choosing settings; test runs give the final scores
+VALIDATION_RESULTS_DIR = RESULTS_DIR / "validation"
+TEST_RESULTS_DIR = RESULTS_DIR / "test"
 
 
 def load_sample(config: EvalConfig) -> pd.DataFrame:
@@ -108,7 +112,7 @@ def build_result(config: EvalConfig, rows: list[dict[str, Any]]) -> dict[str, An
     }
 
 
-def latest_classifier_result(results_dir: Path = RESULTS_DIR) -> Path:
+def latest_classifier_result(results_dir: Path) -> Path:
     """The newest saved classifier run; the time in each file name sorts in order."""
 
     paths = sorted(results_dir.glob("classifier-*.json"))
@@ -118,7 +122,7 @@ def latest_classifier_result(results_dir: Path = RESULTS_DIR) -> Path:
     return paths[-1]
 
 
-def save_result(result: dict[str, Any], results_dir: Path = RESULTS_DIR) -> Path:
+def save_result(result: dict[str, Any], results_dir: Path) -> Path:
     """Write the result as <name>-<time>.json; the time in the name keeps every run."""
 
     results_dir.mkdir(parents=True, exist_ok=True)
@@ -149,7 +153,7 @@ def main() -> None:
     rows = run_classifier(sample, classifier)
 
     result = build_result(config, rows)
-    path = save_result(result)
+    path = save_result(result, RESULTS_DIR / config.split)
 
     scores = result["metrics"]
     print(

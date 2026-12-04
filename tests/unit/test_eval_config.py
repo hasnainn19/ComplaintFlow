@@ -20,7 +20,7 @@ def test_the_committed_config_loads():
 
 def test_unknown_key_is_rejected(tmp_path):
     path = tmp_path / "typo.yaml"
-    path.write_text("name: classifier\napproach: classifier\nsample_file: s.parquet\nlimt: 20\n")
+    path.write_text("name: classifier\napproach: classifier\nsplit: test\nsample_file: s.parquet\nlimt: 20\n")
 
     with pytest.raises(ValidationError, match="limt"):
         load_config(path)
@@ -28,4 +28,4 @@ def test_unknown_key_is_rejected(tmp_path):
 
 def test_a_missing_sample_file_is_rejected():
     with pytest.raises(ValidationError, match="sample_file"):
-        EvalConfig(name="test", approach="classifier")
+        EvalConfig(name="test", approach="classifier", split="test")
