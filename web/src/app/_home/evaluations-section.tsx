@@ -9,7 +9,7 @@ import { formatPercent } from "@/lib/format";
 import { oneIn, rowAt } from "@/lib/threshold";
 
 import { ApproachTable } from "./approach-table";
-import { ConfusionMatrix } from "./confusion-matrix";
+import { ConfusionMatrix, ConfusionNotes } from "./confusion-matrix";
 import { ThresholdChart } from "./threshold-chart";
 
 export function EvaluationsSection() {
@@ -113,7 +113,12 @@ async function Confusion() {
     return <p className="text-sm text-foreground/60">No confusion matrix has been saved yet.</p>;
   }
 
-  return <ConfusionMatrix labels={confusion.labels} matrix={confusion.matrix} />;
+  return (
+    <>
+      <ConfusionMatrix labels={confusion.labels} matrix={confusion.matrix} />
+      <ConfusionNotes labels={confusion.labels} matrix={confusion.matrix} />
+    </>
+  );
 }
 
 async function Threshold() {

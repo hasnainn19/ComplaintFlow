@@ -18,3 +18,42 @@ const SHORT_PRODUCTS: Record<string, string> = {
 export function shortProduct(product: string): string {
   return SHORT_PRODUCTS[product] ?? product;
 }
+
+export type ConfusedPair = { first: string; second: string; count: number };
+
+/** The two products mistaken for each other most often, counting both directions. */
+export function mostConfusedPair(labels: string[], matrix: number[][]): ConfusedPair | null {
+  let best: ConfusedPair | null = null;
+
+  for (let i = 0; i < labels.length; i++) {
+    for (let j = i + 1; j < labels.length; j++) {
+      const count = matrix[i][j] + matrix[j][i];
+      if (count > 0 && (best === null || count > best.count)) {
+        best = { first: labels[i], second: labels[j], count };
+      }
+    }
+  }
+
+  return best;
+}
+
+export type ProductScore = { product: string; correct: number; total: number };
+
+/** The product with the smallest share of its complaints classified correctly. */
+export function weakestProduct(labels: string[], matrix: number[][]): ProductScore | null {
+  let weakest: ProductScore | null = null;
+
+  for (let i = 0; i < labels.length; i++) {
+    const total = matrix[i].reduce((sum, count) => sum + count, 0);
+    if (!total) {
+      continue;
+    }
+
+    const correct = matrix[i][i];
+    if (weakest === null || correct / total < weakest.correct / weakest.total) {
+      weakest = { product: labels[i], correct, total };
+    }
+  }
+
+  return weakest;
+}

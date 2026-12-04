@@ -1,5 +1,5 @@
 import type { Confusion } from "@/lib/api";
-import { rowShares, shortProduct } from "@/lib/confusion";
+import { mostConfusedPair, rowShares, shortProduct, weakestProduct } from "@/lib/confusion";
 
 // Cells holding at least this share of their row are dark enough to need white text
 const WHITE_TEXT_FROM = 0.55;
@@ -72,5 +72,34 @@ function MatrixCell({ count, share, title }: CellProps) {
         {count}
       </div>
     </td>
+  );
+}
+
+/** What the matrix shows, in a few sentences worked out from its counts. */
+export function ConfusionNotes({ labels, matrix }: Confusion) {
+  const pair = mostConfusedPair(labels, matrix);
+  const weakest = weakestProduct(labels, matrix);
+
+  return (
+    <p className="mt-4 max-w-3xl text-sm text-foreground/70">
+      A perfect classifier would put every complaint on the diagonal.
+      {pair && (
+        <>
+          {" "}
+          Most of its mistakes are between products that overlap in real life:{" "}
+          <span className="text-foreground">{shortProduct(pair.first)}</span> and{" "}
+          <span className="text-foreground">{shortProduct(pair.second)}</span> are confused most often ({pair.count}{" "}
+          complaints between them), since one complaint can fit both.
+        </>
+      )}
+      {weakest && (
+        <>
+          {" "}
+          Products with few complaints tend to do worst:{" "}
+          <span className="text-foreground">{shortProduct(weakest.product)}</span> has {weakest.correct} of{" "}
+          {weakest.total} right.
+        </>
+      )}
+    </p>
   );
 }
