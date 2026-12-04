@@ -1,0 +1,177 @@
+{
+  "created_at": "2026-12-04T01:40:22+00:00",
+  "git": {
+    "commit": "8bc03f49722662847f0ce70c0daf3aa93b363f8e",
+    "uncommitted_changes": true
+  },
+  "source": {
+    "file": "classifier-2026-12-04T01-39-13Z.json",
+    "git": {
+      "commit": "8bc03f49722662847f0ce70c0daf3aa93b363f8e",
+      "uncommitted_changes": false
+    }
+  },
+  "current_threshold": 0.3,
+  "results": [
+    {
+      "threshold": 0.0,
+      "review_rate": 0.0,
+      "kept_product_accuracy": 0.8546765001676165,
+      "kept_issue_accuracy": 0.6111297351659404,
+      "kept_issue_macro_f1": 0.5128201543230998,
+      "reviewed_issue_accuracy": null
+    },
+    {
+      "threshold": 0.05,
+      "review_rate": 0.0,
+      "kept_product_accuracy": 0.8546765001676165,
+      "kept_issue_accuracy": 0.6111297351659404,
+      "kept_issue_macro_f1": 0.5128201543230998,
+      "reviewed_issue_accuracy": null
+    },
+    {
+      "threshold": 0.1,
+      "review_rate": 0.00025142474019443513,
+      "kept_product_accuracy": 0.854891441026071,
+      "kept_issue_accuracy": 0.6112834269427446,
+      "kept_issue_macro_f1": 0.5130178771299728,
+      "reviewed_issue_accuracy": 0.0
+    },
+    {
+      "threshold": 0.15,
+      "review_rate": 0.0036875628561850488,
+      "kept_product_accuracy": 0.8566621803499327,
+      "kept_issue_accuracy": 0.6128869448183042,
+      "kept_issue_macro_f1": 0.5150170973148821,
+      "reviewed_issue_accuracy": 0.13636363636363635
+    },
+    {
+      "threshold": 0.2,
+      "review_rate": 0.016426416359369762,
+      "kept_product_accuracy": 0.862815269256987,
+      "kept_issue_accuracy": 0.619120654396728,
+      "kept_issue_macro_f1": 0.5202393349194392,
+      "reviewed_issue_accuracy": 0.1326530612244898
+    },
+    {
+      "threshold": 0.25,
+      "review_rate": 0.037881327522628225,
+      "kept_product_accuracy": 0.8713414634146341,
+      "kept_issue_accuracy": 0.628397212543554,
+      "kept_issue_macro_f1": 0.5296870877841223,
+      "reviewed_issue_accuracy": 0.17256637168141592
+    },
+    {
+      "threshold": 0.3,
+      "review_rate": 0.06905799530673819,
+      "kept_product_accuracy": 0.8810767014764134,
+      "kept_issue_accuracy": 0.640259272596327,
+      "kept_issue_macro_f1": 0.5392861523208681,
+      "reviewed_issue_accuracy": 0.21844660194174756
+    },
+    {
+      "threshold": 0.35,
+      "review_rate": 0.11330874958095877,
+      "kept_product_accuracy": 0.8916824196597354,
+      "kept_issue_accuracy": 0.6579395085066163,
+      "kept_issue_macro_f1": 0.5527738566045434,
+      "reviewed_issue_accuracy": 0.2448224852071006
+    },
+    {
+      "threshold": 0.4,
+      "review_rate": 0.1677841099564197,
+      "kept_product_accuracy": 0.9036253776435045,
+      "kept_issue_accuracy": 0.6794561933534743,
+      "kept_issue_macro_f1": 0.5665156732757545,
+      "reviewed_issue_accuracy": 0.2722277722277722
+    },
+    {
+      "threshold": 0.45,
+      "review_rate": 0.2287127053302045,
+      "kept_product_accuracy": 0.9139411061610344,
+      "kept_issue_accuracy": 0.7030316201238727,
+      "kept_issue_macro_f1": 0.5818729859956542,
+      "reviewed_issue_accuracy": 0.3012092341517039
+    },
+    {
+      "threshold": 0.5,
+      "review_rate": 0.2969326181696279,
+      "kept_product_accuracy": 0.9272857313148171,
+      "kept_issue_accuracy": 0.7325068542138514,
+      "kept_issue_macro_f1": 0.6021794099844391,
+      "reviewed_issue_accuracy": 0.32373694609088344
+    },
+    {
+      "threshold": 0.55,
+      "review_rate": 0.36188400938652365,
+      "kept_product_accuracy": 0.9331494615182558,
+      "kept_issue_accuracy": 0.7597846073023378,
+      "kept_issue_macro_f1": 0.6216266054097805,
+      "reviewed_issue_accuracy": 0.34900416859657246
+    },
+    {
+      "threshold": 0.6,
+      "review_rate": 0.42373449547435466,
+      "kept_product_accuracy": 0.9386271087841769,
+      "kept_issue_accuracy": 0.7863583478766725,
+      "kept_issue_macro_f1": 0.635321276283309,
+      "reviewed_issue_accuracy": 0.3728243670886076
+    },
+    {
+      "threshold": 0.65,
+      "review_rate": 0.48382500838082465,
+      "kept_product_accuracy": 0.9446338691345998,
+      "kept_issue_accuracy": 0.8118201006656924,
+      "kept_issue_macro_f1": 0.6544703524586397,
+      "reviewed_issue_accuracy": 0.3970206131993764
+    },
+    {
+      "threshold": 0.7,
+      "review_rate": 0.5432450553134428,
+      "kept_product_accuracy": 0.9511926605504587,
+      "kept_issue_accuracy": 0.8368807339449541,
+      "kept_issue_macro_f1": 0.6705631173439982,
+      "reviewed_issue_accuracy": 0.42132058006788026
+    },
+    {
+      "threshold": 0.75,
+      "review_rate": 0.5924404961448206,
+      "kept_product_accuracy": 0.9596956611145383,
+      "kept_issue_accuracy": 0.8577010076084721,
+      "kept_issue_macro_f1": 0.6860238190605268,
+      "reviewed_issue_accuracy": 0.4415051633894469
+    },
+    {
+      "threshold": 0.8,
+      "review_rate": 0.6438987596379484,
+      "kept_product_accuracy": 0.9654036243822076,
+      "kept_issue_accuracy": 0.8785596610967287,
+      "kept_issue_macro_f1": 0.6967932360287922,
+      "reviewed_issue_accuracy": 0.4632305089157881
+    },
+    {
+      "threshold": 0.85,
+      "review_rate": 0.7175662085149178,
+      "kept_product_accuracy": 0.9700296735905044,
+      "kept_issue_accuracy": 0.8973293768545995,
+      "kept_issue_macro_f1": 0.7110311899276138,
+      "reviewed_issue_accuracy": 0.49848166316281245
+    },
+    {
+      "threshold": 0.9,
+      "review_rate": 0.7778243379148508,
+      "kept_product_accuracy": 0.978875895888344,
+      "kept_issue_accuracy": 0.9298377970577141,
+      "kept_issue_macro_f1": 0.7027921963321354,
+      "reviewed_issue_accuracy": 0.520094817368818
+    },
+    {
+      "threshold": 0.95,
+      "review_rate": 0.846882333221589,
+      "kept_product_accuracy": 0.9879584017515052,
+      "kept_issue_accuracy": 0.9655172413793104,
+      "kept_issue_macro_f1": 0.7573868013923349,
+      "reviewed_issue_accuracy": 0.5470559129143988
+    }
+  ]
+}
