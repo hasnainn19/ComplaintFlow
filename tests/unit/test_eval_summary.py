@@ -27,7 +27,7 @@ def save_run(results_dir: Path, name: str, stamp: str, product_accuracy: float) 
 
 
 def save_sweep(results_dir: Path, stamp: str) -> None:
-    folder = results_dir / "test" / f"confidence-threshold-{stamp}"
+    folder = results_dir / "validation" / f"confidence-threshold-{stamp}"
     folder.mkdir(parents=True)
     row = {
         "threshold": 0.3,

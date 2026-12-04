@@ -2,7 +2,7 @@
 
 Usage (from the project root):
     uv run python -m evals.confidence_threshold
-    uv run python -m evals.confidence_threshold --result evals/results/test/classifier-2026-11-21T04-43-50Z.json
+    uv run python -m evals.confidence_threshold --result evals/results/validation/classifier-2026-12-04T01-39-13Z.json
 
 For each threshold, answers below it count as sent to review. Works out the share
 sent to review, how accurate the kept answers are, and how accurate the ones sent to
@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from evals import metrics
-from evals.run_evaluation import TEST_RESULTS_DIR, git_commit, latest_classifier_result
+from evals.run_evaluation import VALIDATION_RESULTS_DIR, git_commit, latest_classifier_result
 from pipeline.config import Settings
 
 # 0.00 sends nothing to review; above 0.95 almost every answer would go
@@ -202,11 +202,12 @@ def style(ax, title: str, xlabel: str, ylabel: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
-        "--result", type=Path, default=None, help="a saved classifier run; the newest test run by default"
+        "--result", type=Path, default=None, help="a saved classifier run; the newest validation run by default"
     )
     args = parser.parse_args()
 
-    source = args.result or latest_classifier_result(TEST_RESULTS_DIR)
+    # The threshold is chosen on validation data, so the test set stays untouched for the final scores
+    source = args.result or latest_classifier_result(VALIDATION_RESULTS_DIR)
     saved = json.loads(source.read_text())
     table = sweep(saved["rows"], THRESHOLDS)
 

@@ -29,20 +29,20 @@ Accuracy is over every answer, before any review. The fine-tuned classifier is t
 
 ### Choosing the confidence threshold
 
-Answers with a confidence below the confidence threshold go to a person. Raising the threshold sends more complaints to review and leaves the more confident answers to be decided automatically, so their accuracy rises.
+Answers with a confidence below the confidence threshold go to a person. Raising the threshold sends more complaints to review and leaves the more confident answers to be decided automatically, so their accuracy rises. The threshold is chosen on all 11,932 complaints in the validation set, so the test set stays untouched for the results above.
 
 | Confidence threshold | Sent to review | Product accuracy of answers decided automatically | Issue accuracy of answers decided automatically | Issue accuracy of answers sent to review |
 | --- | --- | --- | --- | --- |
-| none | 0% | 0.849 | 0.586 | n/a |
-| 0.20 | 1.6% | 0.856 | 0.593 | 0.125 |
-| **0.30** | **7.4%** | **0.866** | **0.609** | **0.297** |
-| 0.40 | 14.9% | 0.879 | 0.631 | 0.329 |
-| 0.50 | 29.0% | 0.910 | 0.700 | 0.307 |
-| 0.60 | 42.9% | 0.932 | 0.743 | 0.378 |
+| none | 0% | 0.855 | 0.611 | n/a |
+| 0.20 | 1.6% | 0.863 | 0.619 | 0.133 |
+| **0.30** | **6.9%** | **0.881** | **0.640** | **0.218** |
+| 0.40 | 16.8% | 0.904 | 0.679 | 0.272 |
+| 0.50 | 29.7% | 0.927 | 0.733 | 0.324 |
+| 0.60 | 42.4% | 0.939 | 0.786 | 0.373 |
 
-![Accuracy of the answers kept, against the share sent to review](evals/results/test/confidence-threshold-2026-11-22T07-34-08Z/accuracy-against-review-rate.png)
+![Accuracy of the answers kept, against the share sent to review](evals/results/validation/confidence-threshold-2026-12-04T01-40-22Z/accuracy-against-review-rate.png)
 
-Accuracy rises at a fairly steady rate as more is reviewed, so the curve does not pick a threshold; review capacity does. The threshold is 0.30: about 1 complaint in 14 goes to review, a queue one person can keep up with, and only about 30% of those answers were right, so reviewers mostly correct real mistakes. A team with more review capacity would do well at 0.50. The full sweep is in [`evals/results/test/confidence-threshold-2026-11-22T07-34-08Z/`](evals/results/test/confidence-threshold-2026-11-22T07-34-08Z/).
+Accuracy rises at a fairly steady rate as more is reviewed, so the curve does not pick a threshold; choosing one is a trade-off between the accuracy of the answers decided automatically and how many complaints a person has to check. The threshold is 0.30: about 1 complaint in 14 goes to review, a queue one person can keep up with, and only about 22% of those answers were right, so reviewers mostly correct real mistakes. A team with more review capacity would do well at 0.50. On the test set, 0.30 sends 7.4% of complaints to review, and the answers decided automatically score 0.866 for product and 0.609 for issue. The full sweep is in [`evals/results/validation/confidence-threshold-2026-12-04T01-40-22Z/`](evals/results/validation/confidence-threshold-2026-12-04T01-40-22Z/).
 
 ## Running it locally
 
