@@ -1,4 +1,4 @@
-# The classifier on every validation complaint, to choose settings such as the confidence threshold
+# The classifier, run with ONNX on the CPU, on every validation complaint: for choosing settings such as the confidence threshold
 name: classifier
 approach: classifier
 split: validation

@@ -12,8 +12,8 @@ from evals.config import EvalConfig, load_config
 CONFIG_DIR = Path(__file__).parents[2] / "evals" / "configs"
 
 
-def test_the_committed_config_loads():
-    config = load_config(CONFIG_DIR / "classifier.yaml")
+def test_the_committed_test_config_loads():
+    config = load_config(CONFIG_DIR / "classifier-test.yaml")
 
     assert (config.name, config.approach) == ("classifier", "classifier")
 

@@ -1,4 +1,4 @@
-# The classifier answers every complaint, run with ONNX on the CPU
+# The classifier, run with ONNX on the CPU, on the test set's evaluation sample: the final scores
 name: classifier
 approach: classifier
 split: test

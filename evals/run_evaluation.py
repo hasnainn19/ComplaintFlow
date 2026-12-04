@@ -1,8 +1,8 @@
 """Run one evaluation and save its results.
 
 Usage (from the project root):
-    uv run python -m evals.run_evaluation --config evals/configs/classifier.yaml
-    uv run python -m evals.run_evaluation --config evals/configs/classifier.yaml --limit 50
+    uv run python -m evals.run_evaluation --config evals/configs/classifier-test.yaml
+    uv run python -m evals.run_evaluation --config evals/configs/classifier-test.yaml --limit 50
 
 Classifies a fixed sample of held-out complaints, scores the answers against the
 true CFPB labels, and saves one JSON file in evals/results/<split>/, the split the
