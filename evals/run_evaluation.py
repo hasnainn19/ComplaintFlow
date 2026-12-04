@@ -5,8 +5,8 @@ Usage (from the project root):
     uv run python -m evals.run_evaluation --config evals/configs/classifier-test.yaml --limit 50
 
 Classifies a fixed sample of held-out complaints, scores the answers against the
-true CFPB labels, and saves one JSON file in evals/results/<split>/, the split the
-sample comes from: the config, the git commit, the metrics, and one row per complaint.
+true CFPB labels, and saves one JSON file in evals/results/classifications/<split>/,
+the split the sample comes from: the config, the git commit, the metrics, and one row per complaint.
 """
 
 from __future__ import annotations
@@ -27,9 +27,11 @@ from pipeline.classifier import Classifier
 
 RESULTS_DIR = Path("evals/results")
 
-# Validation runs are for choosing settings; test runs give the final scores
-VALIDATION_RESULTS_DIR = RESULTS_DIR / "validation"
-TEST_RESULTS_DIR = RESULTS_DIR / "test"
+# Every saved run, one row per complaint: validation runs are for choosing settings,
+# test runs give the final scores
+CLASSIFICATIONS_DIR = RESULTS_DIR / "classifications"
+VALIDATION_RESULTS_DIR = CLASSIFICATIONS_DIR / "validation"
+TEST_RESULTS_DIR = CLASSIFICATIONS_DIR / "test"
 
 
 def load_sample(config: EvalConfig) -> pd.DataFrame:
@@ -153,7 +155,7 @@ def main() -> None:
     rows = run_classifier(sample, classifier)
 
     result = build_result(config, rows)
-    path = save_result(result, RESULTS_DIR / config.split)
+    path = save_result(result, CLASSIFICATIONS_DIR / config.split)
 
     scores = result["metrics"]
     print(

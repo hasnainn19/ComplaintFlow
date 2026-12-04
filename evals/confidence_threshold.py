@@ -2,14 +2,15 @@
 
 Usage (from the project root):
     uv run python -m evals.confidence_threshold
-    uv run python -m evals.confidence_threshold --result evals/results/validation/classifier-2026-12-04T01-39-13Z.json
+    uv run python -m evals.confidence_threshold --result evals/results/classifications/validation/classifier-2026-12-04T01-39-13Z.json
 
 For each threshold, answers below it count as sent to review. Works out the share
 sent to review, how accurate the kept answers are, and how accurate the ones sent to
 review were: what each share of review buys, and whether review catches answers that
 really were wrong. Makes no model calls: the confidence of every answer is already in
-the saved run. Prints a table and saves a folder beside the run holding the numbers
-(results.json) and a chart of accuracy against the share sent to review.
+the saved run. Prints a table and saves a folder in evals/results/threshold_tuning/
+holding the numbers (results.json) and a chart of accuracy against the share sent
+to review.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from evals import metrics
-from evals.run_evaluation import VALIDATION_RESULTS_DIR, git_commit, latest_classifier_result
+from evals.run_evaluation import RESULTS_DIR, VALIDATION_RESULTS_DIR, git_commit, latest_classifier_result
 from pipeline.config import Settings
 
 # 0.00 sends nothing to review; above 0.95 almost every answer would go
@@ -44,6 +45,8 @@ SURFACE = "#fcfcfb"
 LINE = {"linewidth": 2, "marker": "o", "markersize": 4}
 
 CHART_FILE = "accuracy-against-review-rate.png"
+
+THRESHOLD_TUNING_DIR = RESULTS_DIR / "threshold_tuning"
 
 # Thresholds below this send almost nothing to review, so their points sit too close together to label
 FIRST_LABELLED = 0.3
@@ -212,8 +215,7 @@ def main() -> None:
     table = sweep(saved["rows"], THRESHOLDS)
 
     created_at = datetime.now(timezone.utc)
-    # Saved beside the run it was worked out from
-    folder = source.parent / f"confidence-threshold-{created_at.strftime('%Y-%m-%dT%H-%M-%SZ')}"
+    folder = THRESHOLD_TUNING_DIR / f"confidence-threshold-{created_at.strftime('%Y-%m-%dT%H-%M-%SZ')}"
     folder.mkdir(parents=True)
 
     result = {

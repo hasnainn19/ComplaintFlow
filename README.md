@@ -16,7 +16,7 @@ An AI complaint-triage pipeline built on real US consumer complaints about finan
 
 ## Results
 
-All four approaches were run on the same 1,000 held-out complaints, received after every training complaint. Each saved run, with its git commit and one row per complaint, is in [`evals/results/test/`](evals/results/test/).
+All four approaches were run on the same 1,000 held-out complaints, received after every training complaint. Each saved run, with its git commit and one row per complaint, is in [`evals/results/classifications/test/`](evals/results/classifications/test/).
 
 | Approach | Product accuracy | Issue accuracy | Issue macro-F1 | Cost per 1,000 | Median latency |
 | --- | --- | --- | --- | --- | --- |
@@ -40,9 +40,9 @@ Answers with a confidence below the confidence threshold go to a person. Raising
 | 0.50 | 29.7% | 0.927 | 0.733 | 0.324 |
 | 0.60 | 42.4% | 0.939 | 0.786 | 0.373 |
 
-![Accuracy of the answers kept, against the share sent to review](evals/results/validation/confidence-threshold-2026-12-04T01-40-22Z/accuracy-against-review-rate.png)
+![Accuracy of the answers kept, against the share sent to review](evals/results/threshold_tuning/confidence-threshold-2026-12-04T01-40-22Z/accuracy-against-review-rate.png)
 
-Accuracy rises at a fairly steady rate as more is reviewed, so the curve does not pick a threshold; choosing one is a trade-off between the accuracy of the answers decided automatically and how many complaints a person has to check. The threshold is 0.30: about 1 complaint in 14 goes to review, a queue one person can keep up with, and only about 22% of those answers were right, so reviewers mostly correct real mistakes. A team with more review capacity would do well at 0.50. On the test set, 0.30 sends 7.4% of complaints to review, and the answers decided automatically score 0.866 for product and 0.609 for issue. The full sweep is in [`evals/results/validation/confidence-threshold-2026-12-04T01-40-22Z/`](evals/results/validation/confidence-threshold-2026-12-04T01-40-22Z/).
+Accuracy rises at a fairly steady rate as more is reviewed, so the curve does not pick a threshold; choosing one is a trade-off between the accuracy of the answers decided automatically and how many complaints a person has to check. The threshold is 0.30: about 1 complaint in 14 goes to review, a queue one person can keep up with, and only about 22% of those answers were right, so reviewers mostly correct real mistakes. A team with more review capacity would do well at 0.50. On the test set, 0.30 sends 7.4% of complaints to review, and the answers decided automatically score 0.866 for product and 0.609 for issue. The full sweep is in [`evals/results/threshold_tuning/confidence-threshold-2026-12-04T01-40-22Z/`](evals/results/threshold_tuning/confidence-threshold-2026-12-04T01-40-22Z/).
 
 ## Running it locally
 

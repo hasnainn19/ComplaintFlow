@@ -2,11 +2,11 @@
 
 Usage (from the project root):
     uv run python -m evals.confusion_matrix
-    uv run python -m evals.confusion_matrix --result evals/results/test/classifier-2026-11-21T04-43-50Z.json
+    uv run python -m evals.confusion_matrix --result evals/results/classifications/test/classifier-2026-11-21T04-43-50Z.json
 
 Makes no model calls: the product confusion counts are already in the saved run.
-Saves a chart beside the run in which each row is a true product and each column the
-product the classifier chose, shaded by the share of that row's complaints, with the
+Saves a chart in evals/results/confusion_matrix/ in which each row is a true product
+and each column the product the classifier chose, shaded by the share of that row's complaints, with the
 counts written in. The issue matrix is not drawn: with 51 labels it would be unreadable.
 """
 
@@ -18,7 +18,9 @@ from pathlib import Path
 from typing import Any
 
 from evals.confidence_threshold import SURFACE, TEXT_PRIMARY, TEXT_SECONDARY
-from evals.run_evaluation import TEST_RESULTS_DIR, latest_classifier_result
+from evals.run_evaluation import RESULTS_DIR, TEST_RESULTS_DIR, latest_classifier_result
+
+CONFUSION_MATRIX_DIR = RESULTS_DIR / "confusion_matrix"
 
 # Shorter product names, so the axis labels fit; any other product keeps its full name
 SHORT_NAMES = {
@@ -119,7 +121,8 @@ def main() -> None:
     saved = json.loads(source.read_text())
     confusion = saved["metrics"]["product_confusion"]
 
-    path = source.with_name(f"{source.stem}-product-confusion.png")
+    CONFUSION_MATRIX_DIR.mkdir(parents=True, exist_ok=True)
+    path = CONFUSION_MATRIX_DIR / f"{source.stem}-product.png"
     plot_confusion(confusion, saved["sample_size"], path)
 
     print(f"From {source.name} ({saved['sample_size']:,} complaints)\n")
