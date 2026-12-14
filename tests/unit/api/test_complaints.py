@@ -8,7 +8,6 @@ import psycopg
 import pytest
 
 from api import dependencies, main, models
-from api.routes import complaints
 from pipeline.db import ComplaintView
 from pipeline.schemas import ComplaintMessage, ResultRecord
 
