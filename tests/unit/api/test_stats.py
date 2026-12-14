@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from api.routes import stats
+from api import responses
 from pipeline.config import Settings
 
 
@@ -20,7 +20,7 @@ def test_stats_include_the_daily_llm_cap(make_app, monkeypatch):
         "median_classification_ms": 231.0,
         "median_enrichment_ms": None,
     }
-    monkeypatch.setattr(stats, "get_settings", lambda: Settings(_env_file=None, llm_daily_cap=500))
+    monkeypatch.setattr(responses, "get_settings", lambda: Settings(_env_file=None, llm_daily_cap=500))
 
     body = app.client.get("/stats").json()
 

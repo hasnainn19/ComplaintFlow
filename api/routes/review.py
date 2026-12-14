@@ -15,9 +15,10 @@ from pydantic import BaseModel, ConfigDict
 
 from api.auth import require_reviewer
 from api.dependencies import get_conn, get_producer
-from api.models import ResultOut, ReviewQueueOut, to_result_out, to_review_item_out
+from api.models import ResultOut, ReviewQueueOut, to_result_out
+from api.responses import review_queue_response
 from pipeline.config import get_settings
-from pipeline.db import get_result, record_review, review_queue, review_queue_size
+from pipeline.db import get_result, record_review
 from pipeline.kafka import TOPIC_CLASSIFIED, KafkaDeliveryError, send
 from pipeline.labels import load_pairs
 from pipeline.schemas import ClassifiedEvent, ReviewAction
@@ -78,10 +79,7 @@ def get_review_queue(
     Anyone can read the queue; deciding needs a reviewer token.
     """
 
-    return ReviewQueueOut(
-        items=[to_review_item_out(view) for view in review_queue(conn, limit, offset)],
-        total=review_queue_size(conn),
-    )
+    return review_queue_response(conn, limit, offset)
 
 
 @router.get(

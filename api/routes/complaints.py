@@ -16,24 +16,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from api.dependencies import get_conn, get_producer
-from api.models import (
-    ComplaintOut,
-    RecentComplaintsOut,
-    to_enrichment_out,
-    to_recent_complaint_out,
-    to_result_out,
-    to_timeline_out,
-)
+from api.models import ComplaintOut, RecentComplaintsOut
 from api.rate_limit import limit_try_it
-from pipeline.db import (
-    RecentFilter,
-    get_complaint,
-    get_enrichment,
-    get_result,
-    insert_complaint,
-    recent_complaints,
-    recent_complaints_count,
-)
+from api.responses import complaint_response, recent_complaints_response
+from pipeline.db import RecentFilter, insert_complaint
 from pipeline.kafka import TOPIC_RAW, KafkaDeliveryError, send
 from pipeline.samples import example_samples
 from pipeline.schemas import ComplaintMessage, OptionalText
@@ -143,10 +129,7 @@ def get_recent_complaints(
     and `exclude` leaves one complaint out of both the page and the total.
     """
 
-    return RecentComplaintsOut(
-        items=[to_recent_complaint_out(view) for view in recent_complaints(conn, limit, offset, show, exclude)],
-        total=recent_complaints_count(conn, show, exclude),
-    )
+    return recent_complaints_response(conn, limit, offset, show, exclude)
 
 
 @router.get(
@@ -162,24 +145,8 @@ def get_complaint_status(
     Status is "queued" until a result is saved.
     """
 
-    complaint = get_complaint(conn, complaint_id)
+    complaint = complaint_response(conn, complaint_id)
     if complaint is None:
         raise HTTPException(status_code=404, detail="Complaint not found")
 
-    result = get_result(conn, complaint_id)
-    enrichment = get_enrichment(conn, complaint_id)
-
-    # Fields are copied one by one so the CFPB labels kept for evaluation are never returned
-    return ComplaintOut(
-        complaint_id=complaint["complaint_id"],
-        narrative=complaint["narrative"],
-        date_received=complaint["date_received"],
-        company=complaint["company"],
-        state=complaint["state"],
-        source=complaint["source"],
-        received_at=complaint["received_at"],
-        status=result.status if result else "queued",
-        result=to_result_out(result) if result else None,
-        enrichment=to_enrichment_out(enrichment) if enrichment else None,
-        timeline=to_timeline_out(complaint["received_at"], result, enrichment),
-    )
+    return complaint

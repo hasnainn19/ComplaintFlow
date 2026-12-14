@@ -5,9 +5,9 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from api import dependencies, main
+from api import dependencies, main, responses
 from api.rate_limit import RateLimiter, get_try_it_limiter
-from api.routes import auth, complaints, health, review, stats
+from api.routes import auth, complaints, health, review
 
 # The product-issue pairs the fake classifier can give
 PAIRS = [("Credit card", "Fees or interest"), ("Credit card", "Closing your account"), ("Mortgage", "Payoff")]
@@ -74,21 +74,21 @@ def make_app(monkeypatch):
             saved.append(complaint)
 
         monkeypatch.setattr(complaints, "insert_complaint", insert_complaint)
-        monkeypatch.setattr(complaints, "get_complaint", lambda conn, cid: app.complaints.get(cid))
-        monkeypatch.setattr(complaints, "get_result", lambda conn, cid: app.results.get(cid))
-        monkeypatch.setattr(complaints, "get_enrichment", lambda conn, cid: app.enrichments.get(cid))
+        monkeypatch.setattr(responses, "get_complaint", lambda conn, cid: app.complaints.get(cid))
+        monkeypatch.setattr(responses, "get_result", lambda conn, cid: app.results.get(cid))
+        monkeypatch.setattr(responses, "get_enrichment", lambda conn, cid: app.enrichments.get(cid))
 
         def recent_complaints(conn, limit, offset=0, show="all", exclude=None):
             app.recent_queries.append((limit, offset, show, exclude))
             return app.recent[offset : offset + limit]
 
-        monkeypatch.setattr(complaints, "recent_complaints", recent_complaints)
-        monkeypatch.setattr(complaints, "recent_complaints_count", lambda conn, show="all", exclude=None: len(app.recent))
-        monkeypatch.setattr(stats, "pipeline_stats", lambda conn: app.stats)
+        monkeypatch.setattr(responses, "recent_complaints", recent_complaints)
+        monkeypatch.setattr(responses, "recent_complaints_count", lambda conn, show="all", exclude=None: len(app.recent))
+        monkeypatch.setattr(responses, "pipeline_stats", lambda conn: app.stats)
         monkeypatch.setattr(
-            review, "review_queue", lambda conn, limit, offset: app.queue[offset : offset + limit]
+            responses, "review_queue", lambda conn, limit, offset: app.queue[offset : offset + limit]
         )
-        monkeypatch.setattr(review, "review_queue_size", lambda conn: len(app.queue))
+        monkeypatch.setattr(responses, "review_queue_size", lambda conn: len(app.queue))
         monkeypatch.setattr(review, "get_result", lambda conn, cid: app.results.get(cid))
         monkeypatch.setattr(review, "allowed_pairs", lambda: PAIRS)
 
