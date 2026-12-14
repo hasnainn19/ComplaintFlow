@@ -7,16 +7,18 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from typing import Annotated
 
 import psycopg
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
+from pydantic import Field
 
-from api.models import EvalSummaryOut, StatsOut
-from api.responses import eval_summary_response, stats_response
+from api.models import ComplaintOut, EvalSummaryOut, RecentComplaintsOut, StatsOut
+from api.responses import complaint_response, eval_summary_response, recent_complaints_response, stats_response
 from pipeline.config import get_settings
-from pipeline.db import connect
+from pipeline.db import RecentFilter, connect
 
 INSTRUCTIONS = """\
 ComplaintFlow triages real consumer complaints about US banks and lenders, published by the Consumer
@@ -47,6 +49,44 @@ def database() -> Iterator[psycopg.Connection]:
         yield conn
     finally:
         conn.close()
+
+
+@server.tool(annotations=READ_ONLY)
+def get_complaint(complaint_id: Annotated[str, Field(description="The complaint's ID")]) -> ComplaintOut:
+    """One complaint in full: its text, the classifier's product and issue with its confidence, the
+    LLM's summary and urgency, and when each step happened.
+
+    Status is "queued" until the classifier has answered, "needs_review" while a person still has to
+    check the answer, and "done" once it is decided. Summary and urgency are null until written.
+    """
+
+    with database() as conn:
+        complaint = complaint_response(conn, complaint_id)
+
+    if complaint is None:
+        raise ToolError(f"No complaint has the ID {complaint_id}")
+
+    return complaint
+
+
+@server.tool(annotations=READ_ONLY)
+def list_complaints(
+    show: Annotated[
+        RecentFilter,
+        Field(description="all: every complaint; waiting: waiting for review; high: high urgency"),
+    ] = "all",
+    limit: Annotated[int, Field(ge=1, le=50, description="How many complaints to return")] = 10,
+    offset: Annotated[int, Field(ge=0, description="How many to skip, to page through the rest")] = 0,
+) -> RecentComplaintsOut:
+    """The most recently active complaints first, each with a preview of its text and its current
+    classification, summary and urgency, plus how many complaints the filter picks in all.
+
+    A complaint counts as active when it arrives and again when a reviewer decides it. Use
+    get_complaint for a complaint's full text.
+    """
+
+    with database() as conn:
+        return recent_complaints_response(conn, limit, offset, show)
 
 
 @server.tool(annotations=READ_ONLY)
