@@ -12,16 +12,21 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.routing import Route
 
+from api import mcp_server
 from api.live import EventHub, EventRelay, add_live_event_schemas
 from api.routes import auth, complaints, health, review, stats, stream
 from pipeline.config import get_settings
 from pipeline.kafka import make_producer
 
+# Built once: its session manager can only be started once
+mcp_app = mcp_server.http_app()
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Create one Kafka producer and start relaying live events when the server starts."""
+    """Create one Kafka producer, start relaying live events and start the MCP server when the server starts."""
 
     app.state.producer = make_producer()
 
@@ -29,7 +34,9 @@ async def lifespan(app: FastAPI):
     relay = EventRelay(app.state.hub)
     relay.start()
 
-    yield
+    # Starlette runs only this app's lifespan, so the MCP app's own lifespan is entered here
+    async with mcp_app.router.lifespan_context(mcp_app):
+        yield
 
     # Runs on shutdown: stop reading events and wait for any messages still being sent
     relay.stop()
@@ -55,6 +62,9 @@ app.include_router(stats.router)
 app.include_router(auth.router)
 app.include_router(review.router)
 app.include_router(stream.router)
+
+# A route rather than a mount, so /mcp is answered directly instead of redirecting to /mcp/
+app.routes.append(Route("/mcp", endpoint=mcp_app))
 
 
 generate_openapi = app.openapi

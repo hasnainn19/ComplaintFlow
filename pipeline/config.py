@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     review_demo_password: SecretStr | None = None
 
     # Set in production
+    api_hostname: str | None = None
     cors_allowed_origins: str = "http://localhost:3000"
 
     # Kafka, database and pipeline
