@@ -15,8 +15,14 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from api.models import ComplaintOut, EvalSummaryOut, RecentComplaintsOut, StatsOut
-from api.responses import complaint_response, eval_summary_response, recent_complaints_response, stats_response
+from api.models import ComplaintOut, EvalSummaryOut, RecentComplaintsOut, ReviewQueueOut, StatsOut
+from api.responses import (
+    complaint_response,
+    eval_summary_response,
+    recent_complaints_response,
+    review_queue_response,
+    stats_response,
+)
 from pipeline.config import get_settings
 from pipeline.db import RecentFilter, connect
 
@@ -87,6 +93,21 @@ def list_complaints(
 
     with database() as conn:
         return recent_complaints_response(conn, limit, offset, show)
+
+
+@server.tool(annotations=READ_ONLY)
+def get_review_queue(
+    limit: Annotated[int, Field(ge=1, le=20, description="How many complaints to return")] = 10,
+    offset: Annotated[int, Field(ge=0, description="How many to skip, to page through the rest")] = 0,
+) -> ReviewQueueOut:
+    """Complaints waiting for a person to review them, oldest first, plus how many are waiting in all.
+
+    Each comes in full with the classifier's product, issue and confidence and the LLM's summary.
+    The classifier sends a complaint to review when its confidence is below the threshold.
+    """
+
+    with database() as conn:
+        return review_queue_response(conn, limit, offset)
 
 
 @server.tool(annotations=READ_ONLY)

@@ -182,3 +182,25 @@ def test_list_complaints_rejects_arguments_out_of_range(fake, arguments):
 
     assert result.is_error
     assert fake.recent_queries == []
+
+
+def test_review_queue_comes_a_page_at_a_time_with_the_total(fake):
+    fake.queue = [ComplaintView(stored_complaint(str(n)), make_result("needs_review"), None) for n in range(5)]
+
+    page = call_tool("get_review_queue", {"limit": 2, "offset": 2}).structured_content
+
+    assert [item["complaint_id"] for item in page["items"]] == ["2", "3"]
+    assert page["items"][0]["result"]["confidence"] == 0.21
+    assert page["total"] == 5
+
+
+def test_an_empty_review_queue_is_not_an_error(fake):
+    result = call_tool("get_review_queue")
+
+    assert not result.is_error
+    assert result.structured_content == {"items": [], "total": 0}
+
+
+@pytest.mark.parametrize("arguments", [{"limit": 0}, {"limit": 21}, {"offset": -1}])
+def test_review_queue_rejects_arguments_out_of_range(fake, arguments):
+    assert call_tool("get_review_queue", arguments).is_error
