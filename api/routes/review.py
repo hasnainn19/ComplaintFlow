@@ -6,7 +6,6 @@ Anyone can read the queue and the choices; deciding needs a reviewer token.
 from __future__ import annotations
 
 import logging
-from datetime import datetime
 from functools import lru_cache
 
 import psycopg
@@ -16,9 +15,9 @@ from pydantic import BaseModel, ConfigDict
 
 from api.auth import require_reviewer
 from api.dependencies import get_conn, get_producer
-from api.models import EnrichmentOut, ResultOut, to_enrichment_out, to_result_out
+from api.models import ResultOut, ReviewQueueOut, to_result_out, to_review_item_out
 from pipeline.config import get_settings
-from pipeline.db import ComplaintView, get_result, record_review, review_queue, review_queue_size
+from pipeline.db import get_result, record_review, review_queue, review_queue_size
 from pipeline.kafka import TOPIC_CLASSIFIED, KafkaDeliveryError, send
 from pipeline.labels import load_pairs
 from pipeline.schemas import ClassifiedEvent, ReviewAction
@@ -49,41 +48,6 @@ class ReviewOut(BaseModel):
     complaint_id: str
     action: ReviewAction
     result: ResultOut
-
-
-class ReviewItemOut(BaseModel):
-    """A complaint to check, in full, with the classifier's answer and the LLM's summary."""
-
-    complaint_id: str
-    narrative: str
-    company: str | None = None
-    state: str | None = None
-    source: str
-    received_at: datetime
-    result: ResultOut
-    enrichment: EnrichmentOut | None = None
-
-
-class ReviewQueueOut(BaseModel):
-    """One page of the review queue, and how many complaints are waiting in all."""
-
-    items: list[ReviewItemOut]
-    total: int
-
-
-def to_review_item_out(view: ComplaintView) -> ReviewItemOut:
-    complaint = view.complaint
-
-    return ReviewItemOut(
-        complaint_id=complaint["complaint_id"],
-        narrative=complaint["narrative"],
-        company=complaint["company"],
-        state=complaint["state"],
-        source=complaint["source"],
-        received_at=complaint["received_at"],
-        result=to_result_out(view.result),
-        enrichment=to_enrichment_out(view.enrichment) if view.enrichment else None,
-    )
 
 
 @lru_cache

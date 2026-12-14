@@ -6,7 +6,7 @@ POST /complaints, GET /complaints/samples, GET /complaints/recent and GET /compl
 from __future__ import annotations
 
 import logging
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from typing import Literal
 from uuid import uuid4
 
@@ -17,15 +17,15 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from api.dependencies import get_conn, get_producer
 from api.models import (
-    NARRATIVE_PREVIEW_CHARS,
-    EnrichmentOut,
-    ResultOut,
+    ComplaintOut,
+    RecentComplaintsOut,
     to_enrichment_out,
+    to_recent_complaint_out,
     to_result_out,
+    to_timeline_out,
 )
 from api.rate_limit import limit_try_it
 from pipeline.db import (
-    ComplaintView,
     RecentFilter,
     get_complaint,
     get_enrichment,
@@ -36,7 +36,7 @@ from pipeline.db import (
 )
 from pipeline.kafka import TOPIC_RAW, KafkaDeliveryError, send
 from pipeline.samples import example_samples
-from pipeline.schemas import ComplaintMessage, EnrichmentRecord, OptionalText, ResultRecord, ResultStatus
+from pipeline.schemas import ComplaintMessage, OptionalText
 
 log = logging.getLogger("api")
 
@@ -66,75 +66,6 @@ class SampleOut(BaseModel):
 class ComplaintAccepted(BaseModel):
     complaint_id: str
     status: Literal["queued"] = "queued"
-
-
-class TimelineOut(BaseModel):
-    """When each step happened; a step that has not happened yet is None."""
-
-    received_at: datetime
-    classified_at: datetime | None = None
-    summarised_at: datetime | None = None
-    reviewed_at: datetime | None = None
-
-
-class ComplaintOut(BaseModel):
-    complaint_id: str
-    narrative: str
-    date_received: date | None = None
-    company: str | None = None
-    state: str | None = None
-    source: str
-    received_at: datetime
-    status: Literal["queued"] | ResultStatus
-    result: ResultOut | None = None
-    # None until the enrichment worker has saved one, or if it never will (daily cap, LLM unavailable)
-    enrichment: EnrichmentOut | None = None
-    timeline: TimelineOut
-
-
-class RecentComplaintOut(BaseModel):
-    complaint_id: str
-    narrative_preview: str
-    source: str
-    received_at: datetime
-    status: Literal["queued"] | ResultStatus
-    result: ResultOut | None = None
-    enrichment: EnrichmentOut | None = None
-
-
-class RecentComplaintsOut(BaseModel):
-    """One page of recent complaints, and how many the filter picks in all."""
-
-    items: list[RecentComplaintOut]
-    total: int
-
-
-def to_timeline_out(
-    received_at: datetime, result: ResultRecord | None, enrichment: EnrichmentRecord | None
-) -> TimelineOut:
-    # A person's decision updates the result row, so its last update is when it was reviewed
-    reviewed = result is not None and result.decided_by == "human"
-
-    return TimelineOut(
-        received_at=received_at,
-        classified_at=result.created_at if result else None,
-        summarised_at=enrichment.created_at if enrichment else None,
-        reviewed_at=result.updated_at if reviewed else None,
-    )
-
-
-def to_recent_complaint_out(view: ComplaintView) -> RecentComplaintOut:
-    complaint = view.complaint
-
-    return RecentComplaintOut(
-        complaint_id=complaint["complaint_id"],
-        narrative_preview=complaint["narrative"][:NARRATIVE_PREVIEW_CHARS],
-        source=complaint["source"],
-        received_at=complaint["received_at"],
-        status=view.result.status if view.result else "queued",
-        result=to_result_out(view.result) if view.result else None,
-        enrichment=to_enrichment_out(view.enrichment) if view.enrichment else None,
-    )
 
 
 def queue_complaint(conn: psycopg.Connection, producer: Producer, complaint: ComplaintMessage) -> ComplaintAccepted:
