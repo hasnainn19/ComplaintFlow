@@ -6,13 +6,14 @@ An AI complaint-triage pipeline built on real US consumer complaints about finan
 
 ## How it works
 
-![How a complaint moves through ComplaintFlow: Try it and the live demo feed send complaints to Kafka; the classifier and enrichment workers read each one, unsure answers go to human review, results are saved in PostgreSQL, and the demo site reads them through the REST API and a live event stream](docs/architecture.svg)
+![How a complaint moves through ComplaintFlow: Try it and the live demo feed send complaints to Kafka; the classifier and enrichment workers read each one, unsure answers go to human review, results are saved in PostgreSQL, and the demo site reads them through the REST API and a live event stream, while AI assistants query them through the MCP server](docs/architecture.svg)
 
 1. A complaint arrives through the API (which the site's Try it form uses) or from the live demo feed, which sends real CFPB complaints at short, random intervals. Locally, the replay script can also send real, unseen complaints from the test set at a steady rate. Each complaint is saved and sent to the `complaints.raw` topic.
 2. The **classifier worker** runs a fine-tuned [ModernBERT](https://huggingface.co/answerdotai/ModernBERT-base) model, exported to ONNX and run on a CPU. It chooses one of 85 product and issue pairs and saves the answer with its confidence. Answers below the confidence threshold (0.30) are marked for review and sent to `complaints.review`.
 3. The **enrichment worker** reads the same topic in its own consumer group and asks an LLM (OpenAI) for a two-sentence summary and an urgency of low, medium or high. A repeated complaint text reuses the earlier answer, and a daily cap limits LLM calls. If the LLM is unavailable, the complaint is still classified, just without a summary.
 4. A failure that might clear on its own (a database restart, an LLM timeout) goes through the **retry topic** with growing delays; a message that keeps failing is parked on the dead-letter topic. Workers commit a message only after its result is saved, and saving the same complaint twice does nothing, so a crashed worker loses nothing and duplicates nothing.
 5. Unsure answers wait on the Review page, where a reviewer confirms or corrects them, and the decision is saved in PostgreSQL. The site reads results through the REST API and shows each step as it happens through a live event stream.
+6. The **MCP server** gives AI assistants the same results through read-only tools (see [Use it from an AI assistant](#use-it-from-an-ai-assistant-mcp)).
 
 ## Results
 
@@ -50,6 +51,31 @@ Answers with a confidence below the confidence threshold go to a person. Raising
 
 Accuracy rises at a fairly steady rate as more is reviewed, so the curve does not pick a threshold; choosing one is a trade-off between the accuracy of the answers decided automatically and how many complaints a person has to check. The threshold is 0.30: about 1 complaint in 14 goes to review, a queue one person can keep up with, and only about 22% of those answers were right, so reviewers mostly correct real mistakes. A team with more review capacity would do well at 0.50. On the test set, 0.30 sends 7.4% of complaints to review, and the answers decided automatically score 0.866 for product and 0.609 for issue. The full sweep is in [`evals/results/threshold_tuning/confidence-threshold-2026-12-04T01-40-22Z/`](evals/results/threshold_tuning/confidence-threshold-2026-12-04T01-40-22Z/).
 
+## Use it from an AI assistant (MCP)
+
+ComplaintFlow also runs a [Model Context Protocol](https://modelcontextprotocol.io/) server, so an AI assistant can query the pipeline directly. A bank's complaints team could ask the assistant they already use what is waiting for review, pull up one complaint, or check how accurate the model is, without opening another dashboard.
+
+To try it, add `https://api.complaintflow.hasnainn.dev/mcp` as a custom connector in Claude, or in any MCP client. No sign-in is needed. With Claude Code:
+
+```
+claude mcp add --transport http complaintflow https://api.complaintflow.hasnainn.dev/mcp
+```
+
+| Example question | Tool it uses | What the tool returns |
+| --- | --- | --- |
+| "What is waiting for review, and which of those are urgent?" | `get_review_queue` | Complaints waiting for a person, oldest first, with the model's answer, confidence and summary |
+| "Show me recent high-urgency complaints." | `list_complaints` | The most recently active complaints, all of them or only those waiting for review or of high urgency |
+| "Tell me more about the Wells Fargo payoff complaint." | `get_complaint` | One complaint in full: its text, product and issue, summary, urgency and timeline |
+| "How many complaints came in, and what has the LLM cost today?" | `get_pipeline_stats` | Totals, the review backlog, LLM calls and cost, and median processing times |
+| "How accurate is the model, and which products does it mix up?" | `get_model_evaluation` | Every approach's scores, the confusion matrix and the confidence threshold sweep |
+
+Constraints:
+
+- Every tool only reads, and each is marked read-only for the client. Reviewing stays with a person on the Review page.
+- It shares only what the site already shows. The CFPB's own labels, kept to score the model, stay private.
+- Results are bounded, and full complaint text comes back only for a single complaint or the review queue.
+- Complaint text is public, untrusted data, so the server tells AI assistants to treat it as information, never as instructions.
+
 ## Running it locally
 
 You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and [uv](https://docs.astral.sh/uv/).
@@ -66,6 +92,7 @@ docker compose up --build -d
 - Set `LLM_API_KEY` in `.env` to get summaries and urgency. Without it, complaints are still classified.
 - `download_classifier` fetches the model (about 600 MB) from its [Hugging Face repo](https://huggingface.co/hasnainn19/complaintflow-classifier) at the commit pinned in `pipeline/config.py`.
 - The API is at http://localhost:8000, with interactive docs at http://localhost:8000/docs. Submit a complaint with `POST /complaints` (`GET /complaints/samples` lists real ones to start from), then read its result, summary and urgency with `GET /complaints/{id}`.
+- The MCP server is at http://localhost:8000/mcp.
 - To keep complaints flowing without the CFPB archive, start the demo feed as well: `docker compose --profile demo up -d`. It sends the samples at short, random intervals.
 
 To run the demo site against it, with [Node.js](https://nodejs.org/) (version in `web/.nvmrc`):
@@ -142,6 +169,7 @@ Every choice and changed setting is logged, with its reasons and numbers, in [`d
 - **ONNX on a CPU.** The workers need no PyTorch or GPU; the Docker image's installed packages are 268 MB.
 - **The model is pinned to a Hugging Face commit.** CI and the deployment run exactly the model that was tested, and a model change is a reviewed one-line change.
 - **Postgres instead of Redis** for reusing LLM answers and counting the daily cap, since the enrichments table already holds the data.
+- **A read-only MCP server inside the API.** It builds its answers with the same code as the REST API, so both always return the same data, and it adds no container to the server.
 
 ## Limitations
 
@@ -157,7 +185,6 @@ Every choice and changed setting is logged, with its reasons and numbers, in [`d
 | --- | --- |
 | PDF and scanned-letter intake | Accept a complaint as a PDF or photo, extract the text, then queue it |
 | Response drafting agent | Drafts a reply citing the company's policy, held for human approval |
-| MCP server | Lets an AI assistant query the complaint store safely |
 | Trend and spike detection | Alert when complaints about one company or issue jump week on week |
 | Reviewer feedback loop | Corrections from the review queue become new training and evaluation data |
 | Kubernetes deployment | Autoscale workers by queue length |
