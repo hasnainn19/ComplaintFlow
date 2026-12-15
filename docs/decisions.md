@@ -1,5 +1,11 @@
 # Decision log
 
+## 2026-12-14
+
+- **An MCP server gives AI assistants read-only access to the pipeline** (`api/mcp_server.py`). Its five tools (`get_complaint`, `list_complaints`, `get_review_queue`, `get_pipeline_stats` and `get_model_evaluation`) return the same responses as the matching REST endpoints, built once in `api/responses.py`, so the two cannot drift apart and the CFPB labels and the LLM cost of each complaint stay out. No tool writes: deciding a review stays on the Review page behind the demo login. The data is already public on the site, so the server needs no sign-in. Results are capped at 50 complaints per list and 20 per review queue page, below the REST limits, so an answer fits in a model's context.
+- **The MCP server runs inside the API process, stateless, at `/mcp`.** It uses Streamable HTTP with plain JSON responses, since the tools keep nothing between calls; a separate service would add a container and memory on the server for no benefit. It is added as a route rather than a mount, because a mount redirects `/mcp` to `/mcp/`. Its session manager can only be started once, so the app is built once and started inside the API's own lifespan.
+- **The MCP server answers only requests addressed to its own hostname** (`API_HOSTNAME`, plus localhost for local runs). The SDK checks the Host header and by default accepts only localhost, which would refuse every request coming through Caddy. `API_HOSTNAME` was already in the production `.env` for Caddy's certificate, so the API reads it through a new `api_hostname` setting; Caddy passes the original Host header on to the API.
+
 ## 2026-11-29
 
 - **Try it has one way in: the visitor's own complaint, which an example can prefill.** The dropdown of real examples (`GET /complaints/samples`) fills in the form, so the separate "Send a real sample instead" button and `POST /complaints/samples` are removed. A complaint started from an example is sent like any other, as source `api`, without its CFPB labels; those were only kept to check a sample's result, which nothing on the site showed.
