@@ -1,6 +1,15 @@
 import { ExternalLink } from "@/components/external-link";
+import { API_BASE_URL } from "@/lib/api";
 
 const CFPB_DATABASE = "https://www.consumerfinance.gov/data-research/consumer-complaints/";
+
+const MCP_SERVER_URL = `${API_BASE_URL}/mcp`;
+
+const MCP_EXAMPLE_QUESTIONS = [
+  "What is waiting for review, and which of those are urgent?",
+  "Show me recent high-urgency complaints and what they are about.",
+  "How accurate is the model, and which products does it mix up?",
+];
 
 const DISCLAIMERS = [
   "The right answers are the product and issue each consumer picked when filing, so some are wrong or ambiguous, and accuracy is measured against those choices.",
@@ -38,13 +47,35 @@ export function About() {
         </p>
       </div>
 
-      <div>
-        <h3 className="text-lg font-semibold">Disclaimers</h3>
-        <ul className="mt-3 list-disc space-y-2 pl-5 leading-relaxed text-foreground/70">
-          {DISCLAIMERS.map((disclaimer) => (
-            <li key={disclaimer}>{disclaimer}</li>
-          ))}
-        </ul>
+      <div className="space-y-10">
+        <div>
+          <h3 className="text-lg font-semibold">Use it from an AI assistant</h3>
+          <p className="mt-3 leading-relaxed text-foreground/70">
+            ComplaintFlow also runs an MCP server, so a complaints team could ask the AI assistant they already use
+            about the pipeline instead of opening another dashboard. Its tools only read. For example:
+          </p>
+          <ul className="mt-3 list-disc space-y-2 pl-5 leading-relaxed text-foreground/70">
+            {MCP_EXAMPLE_QUESTIONS.map((question) => (
+              <li key={question}>&ldquo;{question}&rdquo;</li>
+            ))}
+          </ul>
+          <p className="mt-3 leading-relaxed text-foreground/70">
+            To try it, add{" "}
+            <code className="break-all rounded bg-foreground/5 px-1.5 py-0.5 font-mono text-sm text-foreground">
+              {MCP_SERVER_URL}
+            </code>{" "}
+            as a custom connector in Claude, or in any MCP client. No sign-in is needed.
+          </p>
+        </div>
+
+        <div>
+          <h3 className="text-lg font-semibold">Disclaimers</h3>
+          <ul className="mt-3 list-disc space-y-2 pl-5 leading-relaxed text-foreground/70">
+            {DISCLAIMERS.map((disclaimer) => (
+              <li key={disclaimer}>{disclaimer}</li>
+            ))}
+          </ul>
+        </div>
       </div>
     </section>
   );
