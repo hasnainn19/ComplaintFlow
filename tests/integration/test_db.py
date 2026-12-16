@@ -336,6 +336,20 @@ def test_old_feed_complaints_are_deleted_with_everything_saved_for_them(conn):
     assert db.get_complaint(conn, "old-api") is not None
 
 
+def test_old_feed_complaints_a_person_reviewed_are_kept(conn):
+    db.insert_complaint(conn, make_complaint("reviewed-feed").model_copy(update={"source": "feed"}))
+    received(conn, "reviewed-feed", datetime.now(timezone.utc) - timedelta(days=8))
+    unsure = {"status": "needs_review", "review_reason": "low_confidence", "confidence": 0.2}
+    db.insert_result(conn, make_result("reviewed-feed").model_copy(update=unsure))
+    db.record_review(conn, "reviewed-feed", "Mortgage", "Payoff", reviewer="demo")
+
+    assert db.delete_old_feed(conn, older_than_days=7) == 0
+
+    assert db.get_complaint(conn, "reviewed-feed") is not None
+    assert db.get_result(conn, "reviewed-feed").decided_by == "human"
+    assert saved_reviews(conn) == [("reviewed-feed", "demo", "corrected", "Mortgage", "Payoff")]
+
+
 def test_pipeline_stats_count_each_stage_and_time(conn):
     results = [
         ("a", {"latency_ms": 100}),

@@ -1,5 +1,9 @@
 # Decision log
 
+## 2026-12-16
+
+- **The demo feed's cleanup keeps complaints a person has reviewed** (`delete_old_feed`). The review queue shows the oldest complaints first, and nearly all of them come from the feed, so the complaints a reviewer decided were usually about 7 days old and were deleted, with the review, by the next hourly cleanup; the Reviewed total fell back to 0. Reviews are made by hand, so keeping them adds few rows, and the site keeps a record of what people decided.
+
 ## 2026-12-14
 
 - **An MCP server gives AI assistants read-only access to the pipeline** (`api/mcp_server.py`). Its five tools (`get_complaint`, `list_complaints`, `get_review_queue`, `get_pipeline_stats` and `get_model_evaluation`) return the same responses as the matching REST endpoints, built once in `api/responses.py`, so the two cannot drift apart and the CFPB labels and the LLM cost of each complaint stay out. No tool writes: deciding a review stays on the Review page behind the demo login. The data is already public on the site, so the server needs no sign-in. Results are capped at 50 complaints per list and 20 per review queue page, below the REST limits, so an answer fits in a model's context.

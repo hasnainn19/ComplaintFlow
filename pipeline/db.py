@@ -216,18 +216,20 @@ def record_review(
 def delete_old_feed(conn: psycopg.Connection, older_than_days: int) -> int:
     """Delete feed complaints received more than this many days ago, with everything saved for them.
 
+    Complaints a person has reviewed are kept, so a reviewer's decisions are never lost.
     Returns how many complaints were deleted.
     """
 
     old = """
-        SELECT complaint_id FROM complaints
+        SELECT complaint_id FROM complaints c
         WHERE source = 'feed' AND received_at < now() - make_interval(days => %(days)s)
+          AND NOT EXISTS (SELECT 1 FROM reviews r WHERE r.complaint_id = c.complaint_id)
     """
     params = {"days": older_than_days}
 
     # Rows that refer to a complaint go first, since the complaint cannot be deleted while they exist
     with conn.transaction():
-        for table in ("reviews", "enrichments", "results"):
+        for table in ("enrichments", "results"):
             conn.execute(f"DELETE FROM {table} WHERE complaint_id IN ({old})", params)
 
         deleted = conn.execute(f"DELETE FROM complaints WHERE complaint_id IN ({old})", params)
